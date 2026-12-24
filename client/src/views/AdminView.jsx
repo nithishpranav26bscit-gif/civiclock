@@ -1,26 +1,31 @@
 import React, { useEffect, useState } from 'react';
-import { Database, Users, Building2, Save } from 'lucide-react';
+import { Database, Users, Building2, Save, Briefcase, Pencil, Plus } from 'lucide-react';
 import { api } from '../api.js';
 import { formatBytes } from '../utils/format.js';
 import { Avatar, RoleBadge } from '../components/Badges.jsx';
+import EditServiceModal from '../components/EditServiceModal.jsx';
 
 export default function AdminView({ onRefreshMeta, onToast }) {
   const [departments, setDepartments] = useState([]);
   const [users, setUsers] = useState([]);
+  const [services, setServices] = useState([]);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [savingDeptId, setSavingDeptId] = useState(null);
+  const [editingService, setEditingService] = useState(undefined); // undefined=closed, null=new, obj=edit
 
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [dRes, uRes, hRes] = await Promise.all([
+      const [dRes, uRes, sRes, hRes] = await Promise.all([
         api.listDepartments(),
         api.listUsers(),
+        api.listGovServices({ sort: 'name' }),
         api.health(),
       ]);
       setDepartments(dRes.departments || []);
       setUsers(uRes.users || []);
+      setServices(sRes.services || []);
       setHealth(hRes);
     } catch (err) {
       onToast?.(err.message || 'Failed to load admin console.', 'error');
@@ -124,6 +129,56 @@ export default function AdminView({ onRefreshMeta, onToast }) {
           <div className="kpi-meta">{health?.counts?.announcements ?? 0} public notices</div>
         </div>
       </section>
+
+      {/* Government Services Eligibility & Info Manager */}
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="card-header">
+          <div>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Briefcase size={17} color="var(--accent)" />
+              Government Services &amp; Eligibility Manager
+            </h3>
+            <p className="card-sub">Update age limits, residency rules, income caps, required documents &amp; fees</p>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={() => setEditingService(null)}>
+            <Plus size={14} /> Add Service
+          </button>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Age Requirement</th>
+                <th>Residency Requirement</th>
+                <th>Fee / SLA</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((svc) => (
+                <tr key={svc.id}>
+                  <td>
+                    <div style={{ fontWeight: 700 }}>{svc.name}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{svc.category} · {svc.required_docs.length} docs</div>
+                  </td>
+                  <td style={{ fontSize: 12.5 }}>{svc.age_requirement}</td>
+                  <td style={{ fontSize: 12.5, maxWidth: 260 }}>{svc.residency_requirement}</td>
+                  <td>
+                    <span className="ticket-code">{svc.fee_amount}</span>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>{svc.processing_time}</div>
+                  </td>
+                  <td>
+                    <button className="btn btn-secondary btn-sm" onClick={() => setEditingService(svc)}>
+                      <Pencil size={13} /> Edit
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       {/* Department SLA Settings */}
       <div className="card" style={{ marginBottom: 20 }}>
@@ -263,6 +318,16 @@ export default function AdminView({ onRefreshMeta, onToast }) {
           </table>
         </div>
       </div>
+
+      {editingService !== undefined && (
+        <EditServiceModal
+          service={editingService}
+          departments={departments}
+          onClose={() => setEditingService(undefined)}
+          onSaved={() => loadAll()}
+          onToast={onToast}
+        />
+      )}
     </div>
   );
 }

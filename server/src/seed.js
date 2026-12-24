@@ -337,6 +337,31 @@ export function seedWorkspaceIfEmpty() {
     }
   }
 
+  // Always backfill realistic age, residency & eligibility details if still default
+  const eligProfiles = {
+    'birth-certificate-issuance': [18, null, '18+ (or parent / legal guardian)', 'Born within city limits or authorized family member', 'No income restriction', 'Minors may obtain copies through a parent or court-appointed legal guardian.'],
+    'residential-parking-permit': [18, null, '18+ with valid driver license', 'Current resident inside a regulated permit zone', 'No income restriction', 'Requires proof of current address dated within the last 60 days.'],
+    'new-water-connection': [18, null, '18+ property owner or licensed contractor', 'Property located inside municipal water service boundary', 'No income restriction', 'New builds require an approved building permit prior to meter tap-in.'],
+    'bulky-waste-pickup': [18, null, '18+ account holder', 'Active residential address with city waste service', 'No income restriction', 'Limit 4 free appointments per household each calendar year.'],
+    'business-operating-license': [18, null, '18+ owner or corporate officer', 'Business premises located inside municipal city limits', 'No income restriction', 'Home-based businesses must comply with residential zoning rules.'],
+    'street-repair-sidewalk-grant': [null, null, 'All ages (anyone may report)', 'Public sidewalk or curb inside city right-of-way', 'No income restriction', 'Private driveways and interior condo lanes are not covered.'],
+    'streetlight-outage-upgrade': [null, null, 'All ages (anyone may report)', 'City-maintained public street or parkway fixture', 'No income restriction', 'For exposed wires or downed poles, mark priority Critical immediately.'],
+    'park-event-permit': [18, null, '18+ organizer or nonprofit lead', 'Residents and registered community organizations', 'No income restriction', 'Submit at least 14 days prior to events with 25+ attendees.'],
+    'property-tax-assessment-copy': [18, null, '18+ owner, buyer, or legal agent', 'Property parcel located within city tax jurisdiction', 'No income restriction', 'Third-party requesters must attach signed owner authorization.'],
+    'senior-utility-rebate': [65, null, '65+ years (or income-eligible household)', 'Primary owner-occupant or leaseholder in city limits (12+ mo)', 'Household income ≤ $48,000 / yr', 'Rebate renews annually upon proof of continued residency and eligibility.'],
+    'building-renovation-permit': [18, null, '18+ owner or licensed contractor', 'Registered property within municipal zoning jurisdiction', 'No income restriction', 'Utility locate clearance is mandatory before any ground excavation.'],
+    'noise-compliance-exemption': [18, null, '18+ contractor or event lead', 'Project or event operating inside city boundaries', 'No income restriction', 'Adjacent households must receive written notice 48 hours ahead.'],
+  };
+
+  const updElig = db.prepare(`
+    UPDATE gov_services
+    SET min_age = ?, max_age = ?, age_requirement = ?, residency_requirement = ?, income_limit = ?, eligibility_notes = ?
+    WHERE slug = ? AND (eligibility_notes IS NULL OR eligibility_notes = '')
+  `);
+  for (const [slug, vals] of Object.entries(eligProfiles)) {
+    updElig.run(vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], slug);
+  }
+
   return seededAny;
 }
 

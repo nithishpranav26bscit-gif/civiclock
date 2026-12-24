@@ -199,6 +199,21 @@ export function initSchema() {
   if (!userCols.includes('token_version')) {
     db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
   }
+
+  // Safe migration: add structured age, residency & eligibility fields on gov_services
+  const svcCols = db.prepare('PRAGMA table_info(gov_services)').all().map((c) => c.name);
+  const addSvcCol = (name, def) => {
+    if (!svcCols.includes(name)) {
+      db.exec(`ALTER TABLE gov_services ADD COLUMN ${name} ${def}`);
+    }
+  };
+  addSvcCol('min_age', 'INTEGER DEFAULT NULL');
+  addSvcCol('max_age', 'INTEGER DEFAULT NULL');
+  addSvcCol('age_requirement', "TEXT NOT NULL DEFAULT '18 years or older'");
+  addSvcCol('residency_requirement', "TEXT NOT NULL DEFAULT 'City resident within municipal limits'");
+  addSvcCol('income_limit', "TEXT NOT NULL DEFAULT 'No income restriction'");
+  addSvcCol('eligibility_notes', "TEXT NOT NULL DEFAULT ''");
+  addSvcCol('updated_at', 'TEXT DEFAULT NULL');
 }
 
 export function generateTicketNo() {

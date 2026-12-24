@@ -158,5 +158,7 @@ export const api = {
     return request(`/services${qs.toString() ? `?${qs}` : ''}`);
   },
   getGovService: (idOrSlug) => request(`/services/${idOrSlug}`),
+  createGovService: (payload) => request('/services', { method: 'POST', body: payload }),
+  updateGovService: (id, payload) => request(`/services/${id}`, { method: 'PATCH', body: payload }),
   applyGovService: (id, payload) => request(`/services/${id}/apply`, { method: 'POST', body: payload }),
 };

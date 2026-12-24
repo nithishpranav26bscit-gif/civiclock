@@ -249,19 +249,21 @@ export default function ServicesCatalogView({
                   <p className="catalog-card-desc">{svc.short_description}</p>
                 </div>
 
-                {/* Compact Eligibility & Required Docs Preview */}
+                {/* Age, Residency & Required Docs Preview */}
                 <div className="catalog-meta-box">
                   <div className="catalog-meta-item">
-                    <CheckCircle2 size={13} color="#059669" />
-                    <span><strong>{svc.eligibility.length}</strong> eligibility rules</span>
+                    <CheckCircle2 size={13} color="#059669" style={{ flexShrink: 0 }} />
+                    <span><strong>Age:</strong> {svc.age_requirement || 'All ages'}</span>
                   </div>
                   <div className="catalog-meta-item">
-                    <FileText size={13} color="var(--accent)" />
-                    <span><strong>{svc.required_docs.length}</strong> required docs</span>
+                    <Building2 size={13} color="var(--accent)" style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <strong>Residency:</strong> {svc.residency_requirement || 'City resident'}
+                    </span>
                   </div>
                   <div className="catalog-meta-item">
-                    <Clock size={13} color="var(--text-muted)" />
-                    <span>{svc.processing_time}</span>
+                    <FileText size={13} color="var(--accent)" style={{ flexShrink: 0 }} />
+                    <span><strong>{svc.required_docs.length}</strong> required docs · <Clock size={11} style={{ display: 'inline', verticalAlign: '-1px' }} /> {svc.processing_time}</span>
                   </div>
                 </div>
 

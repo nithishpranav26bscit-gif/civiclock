@@ -13,10 +13,17 @@ import {
   ShieldCheck,
   Users,
   MapPin,
+  UserCheck,
+  Home,
+  Wallet,
+  AlertCircle,
+  Pencil,
+  Info,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ServiceIcon } from '../components/Icons.jsx';
+import EditServiceModal from '../components/EditServiceModal.jsx';
 
 const MODE_META = {
   online: { label: '100% Online', icon: Globe },
@@ -33,11 +40,16 @@ export default function ServiceDetailView({
   onRequireAuth,
   onToast,
 }) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [service, setService] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editOpen, setEditOpen] = useState(false);
+
+  // Quick interactive eligibility checker state
+  const [checkAge, setCheckAge] = useState('');
+  const [isResident, setIsResident] = useState(true);
 
   const [applyForm, setApplyForm] = useState({
     location_text: '',
@@ -53,6 +65,8 @@ export default function ServiceDetailView({
     setLoading(true);
     setError('');
     setSubmittedTicket(null);
+    setCheckAge('');
+    setIsResident(true);
     api.getGovService(serviceIdOrSlug)
       .then((res) => {
         if (!active) return;
@@ -73,17 +87,48 @@ export default function ServiceDetailView({
     };
   }, [serviceIdOrSlug, user?.neighborhood]);
 
+  const evaluateEligibility = () => {
+    if (!service || checkAge === '') return null;
+    const ageNum = Number(checkAge);
+    if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 120) {
+      return { ok: false, message: 'Enter a valid age between 0 and 120.' };
+    }
+    const issues = [];
+    if (service.min_age !== null && service.min_age !== undefined && ageNum < service.min_age) {
+      issues.push(`Minimum age required is ${service.min_age} years (${service.age_requirement}).`);
+    }
+    if (service.max_age !== null && service.max_age !== undefined && ageNum > service.max_age) {
+      issues.push(`Maximum age allowed is ${service.max_age} years.`);
+    }
+    if (!isResident) {
+      issues.push(`Residency required: ${service.residency_requirement}.`);
+    }
+    if (issues.length === 0) {
+      return {
+        ok: true,
+        message: 'Based on your age and residency, you appear eligible to apply. Prepare the required documents below.',
+      };
+    }
+    return { ok: false, message: issues.join(' ') };
+  };
+
+  const eligibilityResult = evaluateEligibility();
+
   const handleDownloadChecklist = () => {
     if (!service) return;
     const text = [
-      `CIVICDESK OFFICIAL SERVICE CHECKLIST`,
-      `====================================`,
+      'CIVICDESK OFFICIAL SERVICE & ELIGIBILITY CHECKLIST',
+      '==================================================',
       `Service: ${service.name}`,
       `Category: ${service.category}`,
       `Department: ${service.department_name || 'Municipal Services'}`,
-      `Fee: ${service.fee_amount}`,
-      `Processing Time: ${service.processing_time}`,
-      `Delivery Mode: ${service.delivery_mode}`,
+      `Fee: ${service.fee_amount} | Processing Time: ${service.processing_time}`,
+      '',
+      'AGE & RESIDENCY REQUIREMENTS:',
+      `  Age: ${service.age_requirement}`,
+      `  Residency: ${service.residency_requirement}`,
+      `  Income Limit: ${service.income_limit}`,
+      ...(service.eligibility_notes ? [`  Note: ${service.eligibility_notes}`] : []),
       '',
       'ELIGIBILITY CRITERIA:',
       ...service.eligibility.map((item, i) => `  [ ] ${i + 1}. ${item}`),
@@ -104,7 +149,7 @@ export default function ServiceDetailView({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    onToast?.('Checklist downloaded.', 'success');
+    onToast?.('Eligibility & document checklist downloaded.', 'success');
   };
 
   const handleApply = async (e) => {
@@ -199,9 +244,49 @@ export default function ServiceDetailView({
           </div>
         </div>
         <div className="hero-actions">
+          {isAdmin && (
+            <button className="btn btn-white" onClick={() => setEditOpen(true)}>
+              <Pencil size={15} /> Edit Info (Admin)
+            </button>
+          )}
           <button className="btn btn-outline-white" onClick={handleDownloadChecklist}>
             <Download size={15} /> Download Checklist
           </button>
+        </div>
+      </section>
+
+      {/* Age, Residency & Income Eligibility Highlights */}
+      <section className="elig-highlights-grid">
+        <div className="elig-highlight-card">
+          <div className="service-icon-box"><UserCheck size={20} /></div>
+          <div>
+            <div className="elig-highlight-label">Age Requirement</div>
+            <div className="elig-highlight-value">{service.age_requirement || 'All ages welcome'}</div>
+            {(service.min_age !== null || service.max_age !== null) && (
+              <div className="elig-highlight-sub">
+                {service.min_age !== null ? `Min: ${service.min_age} yrs` : 'No minimum'}
+                {service.max_age !== null ? ` · Max: ${service.max_age} yrs` : ''}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="elig-highlight-card">
+          <div className="service-icon-box"><Home size={20} /></div>
+          <div>
+            <div className="elig-highlight-label">Residency Requirement</div>
+            <div className="elig-highlight-value">{service.residency_requirement || 'City resident'}</div>
+            <div className="elig-highlight-sub">Verification proof may be requested</div>
+          </div>
+        </div>
+
+        <div className="elig-highlight-card">
+          <div className="service-icon-box"><Wallet size={20} /></div>
+          <div>
+            <div className="elig-highlight-label">Income Limit</div>
+            <div className="elig-highlight-value">{service.income_limit || 'No income restriction'}</div>
+            <div className="elig-highlight-sub">Official service fee: {service.fee_amount}</div>
+          </div>
         </div>
       </section>
 
@@ -220,6 +305,12 @@ export default function ServiceDetailView({
               <p style={{ lineHeight: 1.7, color: 'var(--text-secondary)', fontSize: 14.5 }}>
                 {service.description}
               </p>
+              {service.eligibility_notes && (
+                <div className="auth-notice" style={{ marginTop: 14, marginBottom: 0 }}>
+                  <Info size={16} style={{ flexShrink: 0 }} />
+                  <span><strong>Eligibility Note:</strong> {service.eligibility_notes}</span>
+                </div>
+              )}
               {service.department_head && (
                 <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', flexWrap: 'wrap', gap: 18, fontSize: 12.5, color: 'var(--text-muted)' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
@@ -235,13 +326,66 @@ export default function ServiceDetailView({
             </div>
           </div>
 
-          {/* Eligibility & Required Documents Split */}
+          {/* Interactive Eligibility Self-Check */}
+          <div className="card" style={{ borderLeft: '4px solid var(--accent)' }}>
+            <div className="card-header">
+              <h3 className="card-title">Quick Eligibility Check</h3>
+              <span className="badge" style={{ background: 'var(--accent-soft)', color: 'var(--accent-strong)' }}>Instant Verification</span>
+            </div>
+            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="form-grid" style={{ alignItems: 'end' }}>
+                <div className="field">
+                  <label htmlFor="check-age">Your Age (years)</label>
+                  <input
+                    id="check-age"
+                    type="number"
+                    min={0}
+                    max={120}
+                    className="text-input"
+                    placeholder="Enter your age (e.g., 32)"
+                    value={checkAge}
+                    onChange={(e) => setCheckAge(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', height: 37 }}>
+                    <input
+                      type="checkbox"
+                      checked={isResident}
+                      onChange={(e) => setIsResident(e.target.checked)}
+                    />
+                    I meet the city residency requirement
+                  </label>
+                </div>
+              </div>
+              {eligibilityResult && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 9,
+                    padding: '10px 13px',
+                    borderRadius: 10,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    background: eligibilityResult.ok ? 'var(--status-resolved-bg)' : 'var(--status-open-bg)',
+                    color: eligibilityResult.ok ? 'var(--status-resolved-fg)' : 'var(--status-open-fg)',
+                  }}
+                >
+                  {eligibilityResult.ok ? <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: 1 }} /> : <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />}
+                  <span>{eligibilityResult.message}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Eligibility Criteria & Required Documents */}
           <div className="detail-two-col">
             <div className="card" style={{ borderTop: '3px solid #059669' }}>
               <div className="card-header">
                 <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <CheckCircle2 size={17} color="#059669" />
-                  Eligibility Criteria
+                  Eligibility Requirements
                 </h3>
               </div>
               <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
@@ -272,7 +416,7 @@ export default function ServiceDetailView({
             </div>
           </div>
 
-          {/* Application Process Steps */}
+          {/* Application Steps */}
           <div className="card">
             <div className="card-header">
               <h3 className="card-title">How to Apply (Step-by-Step)</h3>
@@ -391,6 +535,16 @@ export default function ServiceDetailView({
           </div>
         </aside>
       </div>
+
+      {editOpen && (
+        <EditServiceModal
+          service={service}
+          departments={meta?.departments || []}
+          onClose={() => setEditOpen(false)}
+          onSaved={(updated) => setService(updated)}
+          onToast={onToast}
+        />
+      )}
     </div>
   );
 }
