@@ -148,4 +148,15 @@ export const api = {
 
   profileSummary: () => request('/profile/summary'),
   dashboard: () => request('/dashboard'),
+
+  // Government Services Catalog
+  listGovServices: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'all') qs.set(k, String(v));
+    });
+    return request(`/services${qs.toString() ? `?${qs}` : ''}`);
+  },
+  getGovService: (idOrSlug) => request(`/services/${idOrSlug}`),
+  applyGovService: (id, payload) => request(`/services/${id}/apply`, { method: 'POST', body: payload }),
 };

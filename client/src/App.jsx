@@ -32,6 +32,8 @@ import ReportIssueModal from './components/ReportIssueModal.jsx';
 import IssueDetailDrawer from './components/IssueDetailDrawer.jsx';
 import OverviewView from './views/OverviewView.jsx';
 import IssuesView from './views/IssuesView.jsx';
+import ServicesCatalogView from './views/ServicesCatalogView.jsx';
+import ServiceDetailView from './views/ServiceDetailView.jsx';
 import MapView from './views/MapView.jsx';
 import AnalyticsView from './views/AnalyticsView.jsx';
 import UpdatesView from './views/UpdatesView.jsx';
@@ -46,7 +48,9 @@ import { timeAgo } from './utils/format.js';
 
 const VIEW_TO_HASH = {
   overview: '#/dashboard',
-  issues: '#/services',
+  services: '#/services',
+  serviceDetail: '#/service',
+  issues: '#/tickets',
   calendar: '#/calendar',
   tasks: '#/tasks',
   documents: '#/documents',
@@ -63,9 +67,16 @@ const HASH_TO_VIEW = Object.fromEntries(
   Object.entries(VIEW_TO_HASH).map(([k, v]) => [v, k])
 );
 
-function getInitialView() {
+function parseHashRoute() {
   const h = window.location.hash.split('?')[0];
-  return HASH_TO_VIEW[h] || 'overview';
+  if (h.startsWith('#/service/')) {
+    return { view: 'serviceDetail', slug: decodeURIComponent(h.slice('#/service/'.length)) };
+  }
+  return { view: HASH_TO_VIEW[h] || 'overview', slug: null };
+}
+
+function getInitialView() {
+  return parseHashRoute().view;
 }
 
 export default function App() {
@@ -84,6 +95,7 @@ export default function App() {
   } = useAuth();
 
   const [view, setView] = useState(getInitialView);
+  const [selectedServiceSlug, setSelectedServiceSlug] = useState(() => parseHashRoute().slug);
   const [returnView, setReturnView] = useState('overview');
   const [authNotice, setAuthNotice] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -121,11 +133,15 @@ export default function App() {
     }, 3600);
   }, []);
 
-  const navigate = useCallback((nextView) => {
+  const navigate = useCallback((nextView, param = null) => {
     setView(nextView);
     setSidebarOpen(false);
     setNotifOpen(false);
-    const targetHash = VIEW_TO_HASH[nextView] || '#/dashboard';
+    let targetHash = VIEW_TO_HASH[nextView] || '#/dashboard';
+    if (nextView === 'serviceDetail' && param) {
+      setSelectedServiceSlug(param);
+      targetHash = `#/service/${encodeURIComponent(param)}`;
+    }
     if (window.location.hash !== targetHash) {
       window.location.hash = targetHash;
     }
@@ -143,8 +159,9 @@ export default function App() {
   // Listen for browser back/forward hash changes
   useEffect(() => {
     const onHash = () => {
-      const next = getInitialView();
-      setView(next);
+      const parsed = parseHashRoute();
+      setView(parsed.view);
+      if (parsed.slug) setSelectedServiceSlug(parsed.slug);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -335,7 +352,7 @@ export default function App() {
   // Primary 6 connected navigation items (Sidebar + Bottom Nav)
   const primaryNavItems = [
     { key: 'overview', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard, isPrivate: false },
-    { key: 'issues', label: 'Services', shortLabel: 'Services', icon: Briefcase, badge: activeCount > 0 ? activeCount : null, isPrivate: false },
+    { key: 'services', label: 'Services', shortLabel: 'Services', icon: Briefcase, isPrivate: false },
     { key: 'calendar', label: 'Calendar', shortLabel: 'Calendar', icon: Calendar, isPrivate: false },
     { key: 'tasks', label: 'My Tasks', shortLabel: 'Tasks', icon: CheckSquare, isPrivate: true },
     { key: 'documents', label: 'Documents', shortLabel: 'Docs', icon: FolderOpen, isPrivate: false },
@@ -344,6 +361,7 @@ export default function App() {
 
   // Secondary civic portal tools (Sidebar)
   const civicTools = [
+    { key: 'issues', label: 'Service Tickets', icon: Search, badge: activeCount > 0 ? activeCount : null },
     { key: 'map', label: 'City Ward Map', icon: Map },
     { key: 'analytics', label: 'Analytics & SLA', icon: BarChart3 },
     { key: 'updates', label: 'Public Notices', icon: Megaphone, badge: announcements.length > 0 ? announcements.length : null },
@@ -373,7 +391,7 @@ export default function App() {
             return (
               <button
                 key={item.key}
-                className={`nav-item ${view === item.key ? 'active' : ''}`}
+                className={`nav-item ${view === item.key || (item.key === 'services' && view === 'serviceDetail') ? 'active' : ''}`}
                 onClick={() => navigate(item.key)}
               >
                 <Icon size={18} />
@@ -393,7 +411,7 @@ export default function App() {
             return (
               <button
                 key={item.key}
-                className={`nav-item ${view === item.key ? 'active' : ''}`}
+                className={`nav-item ${view === item.key || (item.key === 'services' && view === 'serviceDetail') ? 'active' : ''}`}
                 onClick={() => navigate(item.key)}
               >
                 <Icon size={18} />
@@ -597,6 +615,33 @@ export default function App() {
             />
           )}
 
+          {view === 'services' && (
+            <ServicesCatalogView
+              meta={meta}
+              onSelectService={(slug) => navigate('serviceDetail', slug)}
+              onOpenRequestsDesk={() => navigate('issues')}
+              onOpenReport={handleOpenReport}
+              onToast={addToast}
+            />
+          )}
+
+          {view === 'serviceDetail' && selectedServiceSlug && (
+            <ServiceDetailView
+              serviceIdOrSlug={selectedServiceSlug}
+              meta={meta}
+              onBack={() => navigate('services')}
+              onSelectService={(slug) => navigate('serviceDetail', slug)}
+              onOpenTicket={(ticketId) => {
+                handleRefreshAll();
+                setSelectedIssueId(ticketId);
+              }}
+              onRequireAuth={() =>
+                goToLogin('serviceDetail', 'Please sign in to apply for this government service.')
+              }
+              onToast={addToast}
+            />
+          )}
+
           {view === 'issues' && (
             <IssuesView
               issues={issues}
@@ -717,7 +762,7 @@ export default function App() {
           return (
             <button
               key={item.key}
-              className={`mobile-bottom-btn ${view === item.key ? 'active' : ''}`}
+              className={`mobile-bottom-btn ${view === item.key || (item.key === 'services' && view === 'serviceDetail') ? 'active' : ''}`}
               onClick={() => navigate(item.key)}
             >
               <Icon size={17} />

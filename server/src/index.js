@@ -9,6 +9,7 @@ import metaRoutes from './routes/meta.js';
 import issueRoutes from './routes/issues.js';
 import communityRoutes from './routes/community.js';
 import workspaceRoutes from './routes/workspace.js';
+import serviceRoutes from './routes/services.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 5000;
@@ -43,6 +44,7 @@ app.use('/uploads', express.static(uploadsDir));
 app.use('/api/auth', authRoutes);
 app.use('/api', metaRoutes);
 app.use('/api/issues', issueRoutes);
+app.use('/api/services', serviceRoutes);
 app.use('/api', communityRoutes);
 app.use('/api', workspaceRoutes);
 

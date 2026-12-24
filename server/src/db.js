@@ -168,6 +168,30 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_calendar_date ON calendar_events(event_date);
     CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id, status);
     CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
+
+    CREATE TABLE IF NOT EXISTS gov_services (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+      short_description TEXT NOT NULL,
+      description TEXT NOT NULL,
+      eligibility_json TEXT NOT NULL DEFAULT '[]',
+      required_docs_json TEXT NOT NULL DEFAULT '[]',
+      steps_json TEXT NOT NULL DEFAULT '[]',
+      processing_time TEXT NOT NULL DEFAULT '5–7 business days',
+      fee_amount TEXT NOT NULL DEFAULT 'Free',
+      is_free INTEGER NOT NULL DEFAULT 1,
+      delivery_mode TEXT NOT NULL DEFAULT 'online' CHECK (delivery_mode IN ('online', 'in_person', 'hybrid')),
+      icon TEXT NOT NULL DEFAULT 'file-text',
+      ticket_category TEXT NOT NULL DEFAULT 'other',
+      applications_count INTEGER NOT NULL DEFAULT 0,
+      is_featured INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_gov_services_category ON gov_services(category);
   `);
 
   // Safe migration: add token_version column for server-side logout revocation
