@@ -20,6 +20,12 @@ export function setToken(token) {
   }
 }
 
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = fn;
+}
+
 async function request(path, options = {}) {
   const token = getToken();
   const isFormData = options.body instanceof FormData;
@@ -48,6 +54,10 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && token && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
+      setToken(null);
+      unauthorizedHandler?.(data?.error || 'Your session has expired. Please sign in again.');
+    }
     const err = new Error(data?.error || `Request failed (${response.status})`);
     err.status = response.status;
     throw err;
@@ -62,6 +72,7 @@ export const api = {
   // Auth
   login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
   register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
   me: () => request('/auth/me'),
   updateMe: (payload) => request('/auth/me', { method: 'PATCH', body: payload }),
 

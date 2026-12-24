@@ -169,6 +169,12 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id, status);
     CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
   `);
+
+  // Safe migration: add token_version column for server-side logout revocation
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('token_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
+  }
 }
 
 export function generateTicketNo() {

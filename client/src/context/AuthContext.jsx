@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, getToken, setToken } from '../api.js';
+import { api, getToken, setToken, setUnauthorizedHandler } from '../api.js';
 
 const AuthContext = createContext(null);
 
@@ -8,6 +8,14 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [sessionExpiredMsg, setSessionExpiredMsg] = useState('');
+
+  const clearClientSession = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    setNotifications([]);
+    setUnreadCount(0);
+  }, []);
 
   const refreshNotifications = useCallback(async () => {
     if (!getToken()) {
@@ -20,9 +28,17 @@ export function AuthProvider({ children }) {
       setNotifications(data.notifications || []);
       setUnreadCount(data.unreadCount || 0);
     } catch {
-      // ignore if token expired
+      // handled by unauthorizedHandler if 401
     }
   }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler((msg) => {
+      clearClientSession();
+      setSessionExpiredMsg(msg);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearClientSession]);
 
   useEffect(() => {
     let active = true;
@@ -39,8 +55,7 @@ export function AuthProvider({ children }) {
           await refreshNotifications();
         }
       } catch {
-        setToken(null);
-        if (active) setUser(null);
+        clearClientSession();
       } finally {
         if (active) setLoading(false);
       }
@@ -49,9 +64,10 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [refreshNotifications]);
+  }, [refreshNotifications, clearClientSession]);
 
   const login = useCallback(async (credentials) => {
+    setSessionExpiredMsg('');
     const data = await api.login(credentials);
     setToken(data.token);
     setUser(data.user);
@@ -60,6 +76,7 @@ export function AuthProvider({ children }) {
   }, [refreshNotifications]);
 
   const register = useCallback(async (payload) => {
+    setSessionExpiredMsg('');
     const data = await api.register(payload);
     setToken(data.token);
     setUser(data.user);
@@ -68,12 +85,18 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const logout = useCallback(() => {
-    setToken(null);
-    setUser(null);
-    setNotifications([]);
-    setUnreadCount(0);
-  }, []);
+  const logout = useCallback(async () => {
+    try {
+      if (getToken()) {
+        await api.logout();
+      }
+    } catch {
+      // Always clear local session even if server revocation fails
+    } finally {
+      setSessionExpiredMsg('');
+      clearClientSession();
+    }
+  }, [clearClientSession]);
 
   const updateProfile = useCallback(async (payload) => {
     const data = await api.updateMe(payload);
@@ -107,6 +130,8 @@ export function AuthProvider({ children }) {
         isAdmin,
         notifications,
         unreadCount,
+        sessionExpiredMsg,
+        clearSessionExpiredMsg: () => setSessionExpiredMsg(''),
         login,
         register,
         logout,
