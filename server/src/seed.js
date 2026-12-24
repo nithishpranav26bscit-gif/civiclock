@@ -86,7 +86,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Three consecutive deep potholes in the southbound lane just north of 4th Street intersection. Cars are swerving into the bike lane to avoid rim damage.',
         category: 'roads', dept: 'ROADS', priority: 'high', status: 'in_progress',
         reporter: mayaId, assignee: marcusId, location: '412 Oakridge Ave (near 4th St)',
-        ward: 'Ward 2 - Civic Core', x: 58, y: 27, daysAgo: 6, resolvedDaysAgo: null,
+        ward: 'Ward 2 - Civic Core', x: 58, y: 27, daysAgo: 2, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -94,7 +94,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Signal controller at Harbor Blvd & Riverfront Dr has been stuck flashing red since 6:30 AM, causing heavy backup during school drop-off.',
         category: 'traffic', dept: 'TRAFF', priority: 'critical', status: 'triaged',
         reporter: jordanId, assignee: marcusId, location: 'Harbor Blvd & Riverfront Dr',
-        ward: 'Ward 4 - Riverside', x: 24, y: 66, daysAgo: 1, resolvedDaysAgo: null,
+        ward: 'Ward 4 - Riverside', x: 24, y: 66, daysAgo: 0, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -102,7 +102,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'The pedestrian walkway behind Northgate Library is completely dark after sunset. Poles #14 through #18 are unlit.',
         category: 'lighting', dept: 'POWER', priority: 'high', status: 'open',
         reporter: sofiaId, assignee: null, location: 'Elmwood Pedestrian Path, Poles 14–18',
-        ward: 'Ward 1 - Northgate', x: 26, y: 24, daysAgo: 2, resolvedDaysAgo: null,
+        ward: 'Ward 1 - Northgate', x: 26, y: 24, daysAgo: 1, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -110,7 +110,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'After last night’s rain, water pooled across half the crosswalk at Mercer & 9th. Leaves and construction grit are completely blocking the grate.',
         category: 'water', dept: 'WATER', priority: 'high', status: 'in_progress',
         reporter: mayaId, assignee: priyaId, location: 'Mercer St & 9th Ave',
-        ward: 'Ward 5 - Midtown', x: 52, y: 68, daysAgo: 3, resolvedDaysAgo: null,
+        ward: 'Ward 5 - Midtown', x: 52, y: 68, daysAgo: 1, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -118,7 +118,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Entire cul-de-sac on Cedar Court was skipped during Tuesday morning collection. Bins have been out for 36 hours.',
         category: 'sanitation', dept: 'SANIT', priority: 'medium', status: 'resolved',
         reporter: jordanId, assignee: priyaId, location: '100–124 Cedar Court',
-        ward: 'Ward 4 - Riverside', x: 18, y: 79, daysAgo: 9, resolvedDaysAgo: 7,
+        ward: 'Ward 4 - Riverside', x: 18, y: 79, daysAgo: 9, resolvedDaysAgo: 8.4,
         rating: 5, feedback: 'Crew came out the very next morning and cleared every bin. Thanks!',
       },
       {
@@ -126,7 +126,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'The toddler bucket swing on the west bay has a torn rubber strap and exposed chain edge. Unsafe for children.',
         category: 'parks', dept: 'PARKS', priority: 'high', status: 'triaged',
         reporter: sofiaId, assignee: marcusId, location: 'Southpark Family Playground (West Bay)',
-        ward: 'Ward 6 - Southpark', x: 81, y: 69, daysAgo: 4, resolvedDaysAgo: null,
+        ward: 'Ward 6 - Southpark', x: 81, y: 69, daysAgo: 1, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -134,7 +134,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Two old mattresses, broken shelving, and contractor bags dumped behind the retail strip on Beacon Rd.',
         category: 'sanitation', dept: 'SANIT', priority: 'medium', status: 'open',
         reporter: mayaId, assignee: null, location: 'Alley behind 220 Beacon Rd',
-        ward: 'Ward 3 - Eastbrook', x: 83, y: 29, daysAgo: 2, resolvedDaysAgo: null,
+        ward: 'Ward 3 - Eastbrook', x: 83, y: 29, daysAgo: 0.5, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -142,7 +142,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Steady stream of clear water escaping from the hydrant valve cap and running down into the bus stop cutout.',
         category: 'water', dept: 'WATER', priority: 'critical', status: 'in_progress',
         reporter: sofiaId, assignee: marcusId, location: '88 Highland Blvd (Bus Stop #22)',
-        ward: 'Ward 1 - Northgate', x: 37, y: 34, daysAgo: 1, resolvedDaysAgo: null,
+        ward: 'Ward 1 - Northgate', x: 37, y: 34, daysAgo: 0.2, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -150,7 +150,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Zebra stripes outside Brookside Elementary are barely visible in morning glare. Drivers rarely slow down.',
         category: 'traffic', dept: 'TRAFF', priority: 'high', status: 'open',
         reporter: jordanId, assignee: null, location: 'Brookside Elementary, Maple St',
-        ward: 'Ward 3 - Eastbrook', x: 79, y: 19, daysAgo: 5, resolvedDaysAgo: null,
+        ward: 'Ward 3 - Eastbrook', x: 79, y: 19, daysAgo: 2, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -158,7 +158,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Low-hanging sycamore limb completely covers the northbound stop sign at Pine & 7th.',
         category: 'parks', dept: 'PARKS', priority: 'medium', status: 'resolved',
         reporter: mayaId, assignee: priyaId, location: 'Pine St & 7th Ave',
-        ward: 'Ward 5 - Midtown', x: 61, y: 58, daysAgo: 12, resolvedDaysAgo: 8,
+        ward: 'Ward 5 - Midtown', x: 61, y: 58, daysAgo: 12, resolvedDaysAgo: 9,
         rating: 4, feedback: 'Sign is clearly visible now, neat pruning job.',
       },
       {
@@ -166,7 +166,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Tree roots lifted concrete slab by ~3 inches directly in front of the senior community center entrance.',
         category: 'roads', dept: 'ROADS', priority: 'high', status: 'resolved',
         reporter: sofiaId, assignee: marcusId, location: '15 Civic Plaza Walk',
-        ward: 'Ward 2 - Civic Core', x: 64, y: 39, daysAgo: 16, resolvedDaysAgo: 11,
+        ward: 'Ward 2 - Civic Core', x: 64, y: 39, daysAgo: 16, resolvedDaysAgo: 14.8,
         rating: 5, feedback: 'Grinding and ramp leveling looks great and very safe now.',
       },
       {
@@ -174,7 +174,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Concrete saws and generator running continuously until 11:45 PM at the commercial lot near Union Sq.',
         category: 'noise', dept: 'SANIT', priority: 'low', status: 'closed',
         reporter: jordanId, assignee: priyaId, location: '305 Union Square',
-        ward: 'Ward 5 - Midtown', x: 47, y: 81, daysAgo: 21, resolvedDaysAgo: 19,
+        ward: 'Ward 5 - Midtown', x: 47, y: 81, daysAgo: 21, resolvedDaysAgo: 20,
         rating: 4, feedback: 'Inspector issued a warning and quiet hours resumed.',
       },
       {
@@ -182,7 +182,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Six solar bollard lamps along the west promenade flicker rapidly every evening between 7 and 10 PM.',
         category: 'lighting', dept: 'POWER', priority: 'low', status: 'resolved',
         reporter: mayaId, assignee: marcusId, location: 'City Hall West Promenade',
-        ward: 'Ward 2 - Civic Core', x: 54, y: 18, daysAgo: 18, resolvedDaysAgo: 14,
+        ward: 'Ward 2 - Civic Core', x: 54, y: 18, daysAgo: 18, resolvedDaysAgo: 15.5,
         rating: 5, feedback: 'Clean repair, walkway feels much more welcoming.',
       },
       {
@@ -190,7 +190,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Windstorm snapped a heavy branch into the eastbound bike lane near Riverside Boat Ramp.',
         category: 'parks', dept: 'PARKS', priority: 'medium', status: 'in_progress',
         reporter: jordanId, assignee: priyaId, location: 'Riverfront Trail, Marker 3.2',
-        ward: 'Ward 4 - Riverside', x: 32, y: 58, daysAgo: 3, resolvedDaysAgo: null,
+        ward: 'Ward 4 - Riverside', x: 32, y: 58, daysAgo: 2, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -198,7 +198,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Metal street blade sheared off the pole during last week’s storm; delivery drivers and EMTs miss the turn.',
         category: 'traffic', dept: 'TRAFF', priority: 'medium', status: 'triaged',
         reporter: sofiaId, assignee: marcusId, location: 'Linden Ct & Parkside Dr',
-        ward: 'Ward 6 - Southpark', x: 75, y: 82, daysAgo: 7, resolvedDaysAgo: null,
+        ward: 'Ward 6 - Southpark', x: 75, y: 82, daysAgo: 2, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -206,7 +206,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Asphalt is sinking about 4 inches in a ring around the center manhole cover on Grant St.',
         category: 'roads', dept: 'ROADS', priority: 'critical', status: 'open',
         reporter: mayaId, assignee: null, location: '620 Grant St',
-        ward: 'Ward 1 - Northgate', x: 18, y: 40, daysAgo: 1, resolvedDaysAgo: null,
+        ward: 'Ward 1 - Northgate', x: 18, y: 40, daysAgo: 0.3, resolvedDaysAgo: null,
         rating: null, feedback: null,
       },
       {
@@ -214,7 +214,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Weekend concert left all four bins by the amphitheater overflowing with litter blowing toward the creek.',
         category: 'sanitation', dept: 'SANIT', priority: 'medium', status: 'resolved',
         reporter: jordanId, assignee: priyaId, location: 'Southpark Amphitheater',
-        ward: 'Ward 6 - Southpark', x: 86, y: 59, daysAgo: 14, resolvedDaysAgo: 13,
+        ward: 'Ward 6 - Southpark', x: 86, y: 59, daysAgo: 14, resolvedDaysAgo: 13.3,
         rating: 5, feedback: 'Super fast turnaround on Monday morning!',
       },
       {
@@ -222,7 +222,7 @@ export function seedIfEmpty({ force = false } = {}) {
         desc: 'Persistent damp patch and bubbling seam between curb stones even after three dry days.',
         category: 'water', dept: 'WATER', priority: 'medium', status: 'closed',
         reporter: sofiaId, assignee: marcusId, location: '45 Eastbrook Terrace',
-        ward: 'Ward 3 - Eastbrook', x: 86, y: 41, daysAgo: 25, resolvedDaysAgo: 20,
+        ward: 'Ward 3 - Eastbrook', x: 86, y: 41, daysAgo: 25, resolvedDaysAgo: 23.8,
         rating: 4, feedback: 'Fixed the service saddle leak without shutting off the block.',
       },
     ];
