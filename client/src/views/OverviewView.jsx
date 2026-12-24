@@ -1,20 +1,25 @@
 import React from 'react';
 import {
-  FileText,
+  Briefcase,
   Clock,
   CheckCircle2,
   AlertTriangle,
   Plus,
-  Map,
+  Calendar,
   ArrowRight,
   Megaphone,
   ShieldCheck,
   ThumbsUp,
   MapPin,
-  Calendar,
   CheckSquare,
+  Square,
   FolderOpen,
-  User,
+  MessageSquare,
+  Activity,
+  Database,
+  RefreshCw,
+  LogIn,
+  Lock,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -28,51 +33,87 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import { StatusBadge, PriorityBadge, SlaBadge } from '../components/Badges.jsx';
-import { CategoryIcon } from '../components/Icons.jsx';
-import { timeAgo } from '../utils/format.js';
+import { StatusBadge, PriorityBadge, SlaBadge, Avatar } from '../components/Badges.jsx';
+import { timeAgo, formatActivityLabel } from '../utils/format.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
+const EVENT_COLORS = {
+  meeting: { label: 'Meeting', bg: 'var(--accent-soft)', fg: 'var(--accent-strong)', bar: '#145DA0' },
+  hearing: { label: 'Hearing', bg: 'var(--status-progress-bg)', fg: 'var(--status-progress-fg)', bar: '#1D4ED8' },
+  maintenance: { label: 'Maintenance', bg: 'var(--status-triaged-bg)', fg: 'var(--status-triaged-fg)', bar: '#D97706' },
+  inspection: { label: 'Inspection', bg: 'var(--status-resolved-bg)', fg: 'var(--status-resolved-fg)', bar: '#059669' },
+  deadline: { label: 'Deadline', bg: 'var(--status-open-bg)', fg: 'var(--status-open-fg)', bar: '#DC2626' },
+};
+
+function formatShortDate(dateStr) {
+  if (!dateStr) return { mon: '', day: '' };
+  const d = new Date(`${dateStr}T12:00:00`);
+  return {
+    mon: d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase(),
+    day: String(d.getDate()).padStart(2, '0'),
+  };
+}
+
 export default function OverviewView({
+  dashboard,
+  dashboardLoading,
   analytics,
-  issues,
   announcements,
-  meta,
+  onRefreshDashboard,
+  onToggleTask,
   onOpenReport,
   onNavigate,
   onSelectIssue,
-  onFilterByCategory,
+  onGoLogin,
+  onFilterByDepartment,
 }) {
   const { user } = useAuth();
-  const s = analytics?.summary || {};
+  const act = dashboard?.activitySummary || {};
+  const taskStats = act.tasks || { pending: 0, in_progress: 0, completed: 0, total: 0, isPersonal: false };
+  const servicesSummary = dashboard?.servicesSummary || [];
+  const recentServices = dashboard?.recentServices || [];
+  const upcomingMeetings = dashboard?.upcomingMeetings || [];
+  const pendingTasks = dashboard?.pendingTasks || [];
+  const completedTasks = dashboard?.completedTasks || [];
+  const recentActivity = dashboard?.recentActivity || [];
   const pinnedAlert = announcements?.find((a) => a.is_pinned) || announcements?.[0];
-  const recentIssues = (issues || []).slice(0, 6);
-  const quickServices = (meta?.categories || []).slice(0, 4);
+
+  const openTaskCount = (taskStats.pending || 0) + (taskStats.in_progress || 0);
+  const taskCompletionRate = taskStats.total > 0 ? Math.round((taskStats.completed / taskStats.total) * 100) : 0;
 
   return (
     <div>
-      {/* Crisp Blue & White Official Portal Banner */}
+      {/* Official Blue & White Government Hero Banner */}
       <section className="hero-banner">
         <div>
           <div className="hero-eyebrow">
             <ShieldCheck size={14} />
-            Official Municipal Service Portal
+            Official Municipal Operations Dashboard
           </div>
           <h1 className="hero-title">
-            {user ? `Welcome back, ${user.name.split(' ')[0]}` : 'Welcome to CivicDesk'}
+            {user ? `Good day, ${user.name}` : 'CivicDesk Executive Dashboard'}
           </h1>
           <p className="hero-subtitle">
-            Report neighborhood infrastructure issues, monitor real-time resolution progress, inspect city ward maps, and review public works performance.
+            Live snapshot of municipal services, upcoming council meetings, pending &amp; completed tasks, and department activity pulled directly from SQLite.
           </p>
+          <div className="db-sync-pill">
+            <Database size={12} />
+            <span>
+              Connected to SQLite
+              {dashboard?.syncedAt
+                ? ` · Synced ${new Date(dashboard.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                : ''}
+            </span>
+          </div>
         </div>
         <div className="hero-actions">
+          <button className="btn btn-outline-white btn-sm" onClick={onRefreshDashboard} disabled={dashboardLoading}>
+            <RefreshCw size={14} className={dashboardLoading ? 'spin-icon' : ''} />
+            Sync Now
+          </button>
           <button className="btn btn-white" onClick={onOpenReport}>
             <Plus size={16} />
-            Report an Issue
-          </button>
-          <button className="btn btn-outline-white" onClick={() => onNavigate('map')}>
-            <Map size={16} />
-            View City Map
+            New Service Request
           </button>
         </div>
       </section>
@@ -80,140 +121,340 @@ export default function OverviewView({
       {/* Pinned City Advisory */}
       {pinnedAlert && (
         <div className={`alert-strip ${pinnedAlert.type}`}>
-          <Megaphone size={18} color={pinnedAlert.type === 'emergency' ? '#DC2626' : pinnedAlert.type === 'maintenance' ? '#D97706' : 'var(--accent)'} style={{ flexShrink: 0 }} />
+          <Megaphone
+            size={18}
+            color={
+              pinnedAlert.type === 'emergency'
+                ? '#DC2626'
+                : pinnedAlert.type === 'maintenance'
+                  ? '#D97706'
+                  : 'var(--accent)'
+            }
+            style={{ flexShrink: 0 }}
+          />
           <div className="alert-strip-content">
             <div className="alert-strip-title">{pinnedAlert.title}</div>
             <div className="alert-strip-body">{pinnedAlert.body}</div>
           </div>
           <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('updates')}>
-            All Updates
+            All Notices
           </button>
         </div>
       )}
 
-      {/* KPI Summary Cards */}
-      <section className="kpi-grid">
-        <div className="kpi-card">
+      {/* Activity Summary Cards (Connected to SQLite) */}
+      <div className="dash-section-head">
+        <h2>Activity Summary</h2>
+        <span className="dash-section-meta">Live counts from CivicDesk database</span>
+      </div>
+      <section className="activity-summary-grid">
+        <button className="kpi-card clickable-card" onClick={() => onNavigate('issues')}>
           <div className="kpi-top">
-            <span className="kpi-label">Active Service Tickets</span>
+            <span className="kpi-label">Active Services</span>
             <div className="kpi-icon" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-              <FileText size={18} />
+              <Briefcase size={18} />
             </div>
           </div>
-          <div className="kpi-value">{s.active ?? '—'}</div>
+          <div className="kpi-value">{act.activeServices ?? '—'}</div>
           <div className="kpi-meta">
-            <span>{s.open ?? 0} awaiting triage · {s.in_progress ?? 0} in progress</span>
+            <span>{act.openServices ?? 0} open · {act.inProgressServices ?? 0} in progress</span>
           </div>
-        </div>
+        </button>
 
-        <div className="kpi-card" style={{ borderTopColor: '#DC2626' }}>
+        <button className="kpi-card clickable-card" style={{ borderTopColor: '#1D4ED8' }} onClick={() => onNavigate('calendar')}>
           <div className="kpi-top">
-            <span className="kpi-label">Critical Priority</span>
-            <div className="kpi-icon" style={{ background: 'var(--status-open-bg)', color: 'var(--status-open-fg)' }}>
-              <AlertTriangle size={18} />
+            <span className="kpi-label">Upcoming Meetings</span>
+            <div className="kpi-icon" style={{ background: 'var(--status-progress-bg)', color: 'var(--status-progress-fg)' }}>
+              <Calendar size={18} />
             </div>
           </div>
-          <div className="kpi-value">{s.active_critical ?? '—'}</div>
+          <div className="kpi-value">{act.upcomingMeetingsCount ?? '—'}</div>
           <div className="kpi-meta">
-            <span>{s.overdue_count ?? 0} tickets currently past SLA</span>
+            <span>Hearings, briefings &amp; inspections</span>
           </div>
-        </div>
+        </button>
 
-        <div className="kpi-card" style={{ borderTopColor: '#059669' }}>
+        <button className="kpi-card clickable-card" style={{ borderTopColor: '#D97706' }} onClick={() => onNavigate('tasks')}>
           <div className="kpi-top">
-            <span className="kpi-label">Resolution Rate</span>
+            <span className="kpi-label">Pending Tasks</span>
+            <div className="kpi-icon" style={{ background: 'var(--status-triaged-bg)', color: 'var(--status-triaged-fg)' }}>
+              <Clock size={18} />
+            </div>
+          </div>
+          <div className="kpi-value">{openTaskCount}</div>
+          <div className="kpi-meta">
+            <span>{taskStats.isPersonal ? 'Your open items' : 'Total civic queue'}</span>
+          </div>
+        </button>
+
+        <button className="kpi-card clickable-card" style={{ borderTopColor: '#059669' }} onClick={() => onNavigate('tasks')}>
+          <div className="kpi-top">
+            <span className="kpi-label">Completed Tasks</span>
             <div className="kpi-icon" style={{ background: 'var(--status-resolved-bg)', color: 'var(--status-resolved-fg)' }}>
               <CheckCircle2 size={18} />
             </div>
           </div>
-          <div className="kpi-value">{s.resolution_rate ?? 0}%</div>
+          <div className="kpi-value">{taskStats.completed ?? 0}</div>
           <div className="kpi-meta">
-            <span>{s.resolved ?? 0} of {s.total ?? 0} total cases closed</span>
+            <span>{taskCompletionRate}% completion rate</span>
           </div>
-        </div>
+        </button>
 
-        <div className="kpi-card" style={{ borderTopColor: '#0284C7' }}>
+        <button className="kpi-card clickable-card" style={{ borderTopColor: '#DC2626' }} onClick={() => onNavigate('issues')}>
           <div className="kpi-top">
-            <span className="kpi-label">SLA Compliance</span>
-            <div className="kpi-icon" style={{ background: 'var(--prio-medium-bg)', color: 'var(--prio-medium-fg)' }}>
-              <Clock size={18} />
+            <span className="kpi-label">Critical Alerts</span>
+            <div className="kpi-icon" style={{ background: 'var(--status-open-bg)', color: 'var(--status-open-fg)' }}>
+              <AlertTriangle size={18} />
             </div>
           </div>
-          <div className="kpi-value">{s.sla_compliance_rate ?? 100}%</div>
+          <div className="kpi-value">{act.criticalActive ?? 0}</div>
           <div className="kpi-meta">
-            <span>Avg resolution: {s.avg_resolution_hours ? `${s.avg_resolution_hours}h` : '—'}</span>
+            <span>{act.slaComplianceRate ?? 100}% SLA compliance</span>
+          </div>
+        </button>
+
+        <button className="kpi-card clickable-card" style={{ borderTopColor: '#0284C7' }} onClick={() => onNavigate('documents')}>
+          <div className="kpi-top">
+            <span className="kpi-label">Documents &amp; Forms</span>
+            <div className="kpi-icon" style={{ background: 'var(--prio-medium-bg)', color: 'var(--prio-medium-fg)' }}>
+              <FolderOpen size={18} />
+            </div>
+          </div>
+          <div className="kpi-value">{act.documentsCount ?? 0}</div>
+          <div className="kpi-meta">
+            <span>{act.commentsCount ?? 0} public updates logged</span>
+          </div>
+        </button>
+      </section>
+
+      {/* SERVICES & UPCOMING MEETINGS */}
+      <section className="overview-grid">
+        {/* Municipal Services Directory & Live Counts */}
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Municipal Services</h3>
+              <p className="card-sub">Live ticket volume by city department</p>
+            </div>
+            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('issues')}>
+              All Services <ArrowRight size={14} />
+            </button>
+          </div>
+          <div className="card-body">
+            <div className="dept-mini-grid">
+              {servicesSummary.map((dept) => {
+                const total = Number(dept.total_requests || 0);
+                const resolved = Number(dept.resolved_requests || 0);
+                const pct = total > 0 ? Math.round((resolved / total) * 100) : 0;
+                return (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    className="dept-mini-card"
+                    onClick={() => onFilterByDepartment?.(String(dept.id))}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13 }}>
+                        <span style={{ width: 9, height: 9, borderRadius: 3, background: dept.color }} />
+                        {dept.name}
+                      </span>
+                      <span className="ticket-code">{dept.active_requests} active</span>
+                    </div>
+                    <div className="progress-track" style={{ height: 6, marginTop: 9 }}>
+                      <div className="progress-fill" style={{ width: `${pct}%`, background: dept.color }} />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)', marginTop: 6 }}>
+                      <span>{resolved}/{total} resolved ({pct}%)</span>
+                      <span>SLA {dept.sla_hours}h</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Upcoming Meetings & Civic Events */}
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Upcoming Meetings</h3>
+              <p className="card-sub">Next scheduled sessions &amp; maintenance</p>
+            </div>
+            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('calendar')}>
+              Calendar <ArrowRight size={14} />
+            </button>
+          </div>
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            {upcomingMeetings.length === 0 ? (
+              <div className="empty-state" style={{ padding: '28px 12px' }}>
+                <Calendar size={24} color="var(--text-muted)" />
+                <span>No upcoming meetings scheduled.</span>
+              </div>
+            ) : (
+              upcomingMeetings.slice(0, 5).map((ev) => {
+                const { mon, day } = formatShortDate(ev.event_date);
+                const metaEv = EVENT_COLORS[ev.event_type] || EVENT_COLORS.meeting;
+                return (
+                  <div key={ev.id} className="meeting-row" onClick={() => onNavigate('calendar')}>
+                    <div className="meeting-date-box" style={{ borderTopColor: metaEv.bar }}>
+                      <span className="meeting-mon">{mon}</span>
+                      <span className="meeting-day">{day}</span>
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
+                        <span className="badge" style={{ background: metaEv.bg, color: metaEv.fg, fontSize: 10.5, padding: '1px 7px' }}>
+                          {metaEv.label}
+                        </span>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {ev.start_time}{ev.end_time ? `–${ev.end_time}` : ''}
+                        </span>
+                      </div>
+                      <div className="meeting-title">{ev.title}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                        <MapPin size={11} /> {ev.location || ev.ward}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </section>
 
-      {/* Connected Workspace Portal Shortcuts */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700 }}>My Civic Workspace</h2>
-        <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('issues')}>
-          All Services <ArrowRight size={14} />
-        </button>
-      </div>
-      <section className="services-grid">
-        <button className="service-card" onClick={() => onNavigate('calendar')}>
-          <div className="service-icon-box"><Calendar size={20} /></div>
+      {/* PENDING & COMPLETED TASKS */}
+      <section className="card" style={{ marginBottom: 22 }}>
+        <div className="card-header">
           <div>
-            <div className="service-card-title">Civic Calendar</div>
-            <div className="service-card-sub">Hearings, maintenance & SLAs</div>
+            <h3 className="card-title">Tasks Tracker — Pending &amp; Completed</h3>
+            <p className="card-sub">
+              {user
+                ? 'Your personal tasks synced with SQLite. Check off items right from the dashboard.'
+                : 'Sign in to manage and check off your personal civic tasks.'}
+            </p>
           </div>
-        </button>
-        <button className="service-card" onClick={() => onNavigate('tasks')}>
-          <div className="service-icon-box"><CheckSquare size={20} /></div>
-          <div>
-            <div className="service-card-title">My Tasks</div>
-            <div className="service-card-sub">Checklists & follow-ups</div>
-          </div>
-        </button>
-        <button className="service-card" onClick={() => onNavigate('documents')}>
-          <div className="service-icon-box"><FolderOpen size={20} /></div>
-          <div>
-            <div className="service-card-title">Documents Vault</div>
-            <div className="service-card-sub">Permits, forms & receipts</div>
-          </div>
-        </button>
-        <button className="service-card" onClick={() => onNavigate('profile')}>
-          <div className="service-icon-box"><User size={20} /></div>
-          <div>
-            <div className="service-card-title">My Profile</div>
-            <div className="service-card-sub">Account & ward settings</div>
-          </div>
-        </button>
-      </section>
-
-      {/* Quick Civic Services Cards */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700 }}>Quick Department Services</h2>
-        <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('issues')}>
-          Browse all categories <ArrowRight size={14} />
-        </button>
-      </div>
-      <section className="services-grid">
-        {quickServices.map((cat) => (
-          <button
-            key={cat.key}
-            className="service-card"
-            onClick={() => onFilterByCategory(cat.key)}
-          >
-            <div className="service-icon-box">
-              <CategoryIcon category={cat.key} size={20} />
-            </div>
-            <div>
-              <div className="service-card-title">{cat.label}</div>
-              <div className="service-card-sub">View active tickets</div>
-            </div>
+          <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('tasks')}>
+            Manage Tasks <ArrowRight size={14} />
           </button>
-        ))}
+        </div>
+        <div className="card-body">
+          {!user ? (
+            <div className="dash-auth-banner">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div className="service-icon-box"><Lock size={20} /></div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                    {openTaskCount} pending &amp; {taskStats.completed} completed tasks recorded in database
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    Sign in to view your private checklist, toggle task statuses, and add follow-up reminders.
+                  </div>
+                </div>
+              </div>
+              <button className="btn btn-primary btn-sm" onClick={onGoLogin}>
+                <LogIn size={14} /> Sign In to View Tasks
+              </button>
+            </div>
+          ) : (
+            <div className="tasks-split-grid">
+              {/* Pending Column */}
+              <div className="tasks-split-col">
+                <div className="tasks-split-head">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13.5 }}>
+                    <Clock size={15} color="#D97706" />
+                    Pending &amp; In Progress
+                  </span>
+                  <span className="kanban-count">{openTaskCount}</span>
+                </div>
+                {pendingTasks.length === 0 ? (
+                  <div style={{ padding: '18px 8px', textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+                    All caught up! No pending tasks.
+                  </div>
+                ) : (
+                  pendingTasks.map((t) => (
+                    <div key={t.id} className="dash-task-item">
+                      <button
+                        type="button"
+                        className="task-check-btn"
+                        onClick={() => onToggleTask?.(t)}
+                        aria-label={`Mark ${t.title} completed`}
+                      >
+                        <Square size={18} color="var(--accent)" />
+                      </button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>{t.title}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4, alignItems: 'center' }}>
+                          <PriorityBadge priority={t.priority} />
+                          {t.status === 'in_progress' && (
+                            <span className="badge" style={{ background: 'var(--status-progress-bg)', color: 'var(--status-progress-fg)' }}>
+                              In Progress
+                            </span>
+                          )}
+                          {t.due_date && (
+                            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Due {t.due_date}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Completed Column */}
+              <div className="tasks-split-col completed-col">
+                <div className="tasks-split-head">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 13.5 }}>
+                    <CheckCircle2 size={15} color="#059669" />
+                    Completed Tasks
+                  </span>
+                  <span className="kanban-count" style={{ background: 'var(--status-resolved-bg)', color: 'var(--status-resolved-fg)' }}>
+                    {taskStats.completed}
+                  </span>
+                </div>
+                {completedTasks.length === 0 ? (
+                  <div style={{ padding: '18px 8px', textAlign: 'center', fontSize: 13, color: 'var(--text-muted)' }}>
+                    Completed items will appear here.
+                  </div>
+                ) : (
+                  completedTasks.map((t) => (
+                    <div key={t.id} className="dash-task-item done">
+                      <button
+                        type="button"
+                        className="task-check-btn"
+                        onClick={() => onToggleTask?.(t)}
+                        aria-label={`Reopen ${t.title}`}
+                      >
+                        <CheckSquare size={18} color="#059669" />
+                      </button>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13.5, textDecoration: 'line-through', opacity: 0.72 }}>
+                          {t.title}
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4, alignItems: 'center' }}>
+                          <span className="badge" style={{ background: 'var(--status-resolved-bg)', color: 'var(--status-resolved-fg)' }}>
+                            Done
+                          </span>
+                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{t.category}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* Analytics Row */}
+      {/* ANALYTICS & RECENT ACTIVITY */}
       <section className="overview-grid">
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">30-Day Service Request Trend</h3>
+            <div>
+              <h3 className="card-title">30-Day Service Request Trend</h3>
+              <p className="card-sub">Submitted vs. resolved municipal tickets</p>
+            </div>
             <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('analytics')}>
               Full Analytics <ArrowRight size={14} />
             </button>
@@ -249,20 +490,118 @@ export default function OverviewView({
           </div>
         </div>
 
+        {/* Live Database Activity Feed */}
         <div className="card">
           <div className="card-header">
-            <h3 className="card-title">Tickets by Status</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Activity size={17} color="var(--accent)" />
+              <div>
+                <h3 className="card-title">Recent Activity Feed</h3>
+                <p className="card-sub">Latest database audit trail updates</p>
+              </div>
+            </div>
+          </div>
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            {recentActivity.length === 0 ? (
+              <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                No activity logged yet.
+              </div>
+            ) : (
+              recentActivity.slice(0, 6).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="dash-activity-item"
+                  onClick={() => onSelectIssue(item.issue_id)}
+                >
+                  <Avatar name={item.actor_name} color={item.actor_color} size={30} />
+                  <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--text)', lineHeight: 1.4 }}>
+                      <strong>{item.actor_name}</strong> {formatActivityLabel(item)}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span className="ticket-code" style={{ fontSize: 10.5, padding: '0px 5px' }}>{item.ticket_no}</span>
+                      <span>{timeAgo(item.created_at)}</span>
+                    </div>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Recent Service Requests Table + Status Breakdown */}
+      <section className="overview-grid">
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title">Recent Service Requests</h3>
+            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('issues')}>
+              View All Tickets
+            </button>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Issue &amp; Ward</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>SLA</th>
+                  <th>Support</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentServices.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
+                      No service requests recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  recentServices.map((issue) => (
+                    <tr key={issue.id} className="clickable" onClick={() => onSelectIssue(issue.id)}>
+                      <td><span className="ticket-code">{issue.ticket_no}</span></td>
+                      <td>
+                        <div className="issue-row-title">{issue.title}</div>
+                        <div className="issue-row-sub">
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <MapPin size={12} /> {issue.ward}
+                          </span>
+                          <span>· {timeAgo(issue.created_at)}</span>
+                        </div>
+                      </td>
+                      <td><PriorityBadge priority={issue.priority} /></td>
+                      <td><StatusBadge status={issue.status} /></td>
+                      <td><SlaBadge issue={issue} /></td>
+                      <td>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, color: 'var(--accent-strong)' }}>
+                          <ThumbsUp size={13} /> {issue.upvotes_count}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <h3 className="card-title">Status Distribution</h3>
           </div>
           <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ height: 170 }}>
+            <div style={{ height: 185 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={(analytics?.byStatus || []).filter((d) => d.value > 0)}
                     dataKey="value"
                     nameKey="name"
-                    innerRadius={48}
-                    outerRadius={74}
+                    innerRadius={50}
+                    outerRadius={78}
                     paddingAngle={3}
                   >
                     {(analytics?.byStatus || [])
@@ -282,7 +621,7 @@ export default function OverviewView({
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 9 }}>
               {(analytics?.byStatus || []).map((st) => (
                 <div key={st.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12.5 }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
@@ -294,62 +633,6 @@ export default function OverviewView({
               ))}
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* Recent Priority Issues Table */}
-      <section className="card">
-        <div className="card-header">
-          <h3 className="card-title">Recent Municipal Service Requests</h3>
-          <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('issues')}>
-            View All Tickets
-          </button>
-        </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Ticket</th>
-                <th>Issue & Location</th>
-                <th>Priority</th>
-                <th>Status</th>
-                <th>SLA</th>
-                <th>Support</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentIssues.length === 0 ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}>
-                    No issues reported yet.
-                  </td>
-                </tr>
-              ) : (
-                recentIssues.map((issue) => (
-                  <tr key={issue.id} className="clickable" onClick={() => onSelectIssue(issue.id)}>
-                    <td><span className="ticket-code">{issue.ticket_no}</span></td>
-                    <td>
-                      <div className="issue-row-title">{issue.title}</div>
-                      <div className="issue-row-sub">
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <MapPin size={12} /> {issue.ward}
-                        </span>
-                        <span>· {timeAgo(issue.created_at)}</span>
-                      </div>
-                    </td>
-                    <td><PriorityBadge priority={issue.priority} /></td>
-                    <td><StatusBadge status={issue.status} /></td>
-                    <td><SlaBadge issue={issue} /></td>
-                    <td>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, color: 'var(--accent-strong)' }}>
-                        <ThumbsUp size={13} /> {issue.upvotes_count}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
         </div>
       </section>
     </div>

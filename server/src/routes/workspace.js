@@ -383,4 +383,206 @@ router.get('/profile/summary', requireAuth, (req, res) => {
   });
 });
 
+// ===================== UNIFIED DASHBOARD (SQLite-backed) =====================
+router.get('/dashboard', optionalAuth, (req, res) => {
+  const uid = req.user?.id || null;
+  const isStaff = Boolean(req.user && ['staff', 'admin'].includes(req.user.role));
+
+  // Service metrics
+  const issueStats = db
+    .prepare(`
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN status IN ('open', 'triaged', 'in_progress') THEN 1 ELSE 0 END) AS active,
+        SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_count,
+        SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress_count,
+        SUM(CASE WHEN status IN ('resolved', 'closed') THEN 1 ELSE 0 END) AS resolved,
+        SUM(CASE WHEN priority = 'critical' AND status IN ('open', 'triaged', 'in_progress') THEN 1 ELSE 0 END) AS critical_active,
+        SUM(CASE WHEN status IN ('open', 'triaged', 'in_progress') AND due_date IS NOT NULL AND due_date < datetime('now') THEN 1 ELSE 0 END) AS overdue_count,
+        ROUND(AVG(satisfaction_rating), 2) AS avg_rating
+      FROM issues
+    `)
+    .get();
+
+  const slaRow = db
+    .prepare(`
+      SELECT
+        COUNT(*) AS total_resolved,
+        SUM(CASE WHEN due_date IS NULL OR resolved_at <= due_date THEN 1 ELSE 0 END) AS on_time
+      FROM issues
+      WHERE resolved_at IS NOT NULL
+    `)
+    .get();
+
+  const slaComplianceRate =
+    Number(slaRow.total_resolved) > 0
+      ? Math.round((Number(slaRow.on_time) / Number(slaRow.total_resolved)) * 100)
+      : 100;
+
+  // Services by department (live counts from SQLite)
+  const servicesSummary = db
+    .prepare(`
+      SELECT
+        d.id, d.name, d.code, d.color, d.sla_hours,
+        COUNT(i.id) AS total_requests,
+        SUM(CASE WHEN i.status IN ('open', 'triaged', 'in_progress') THEN 1 ELSE 0 END) AS active_requests,
+        SUM(CASE WHEN i.status IN ('resolved', 'closed') THEN 1 ELSE 0 END) AS resolved_requests
+      FROM departments d
+      LEFT JOIN issues i ON i.department_id = d.id
+      GROUP BY d.id
+      ORDER BY active_requests DESC, d.name ASC
+    `)
+    .all();
+
+  // Recent service requests
+  const recentServices = db
+    .prepare(`
+      SELECT
+        i.id, i.ticket_no, i.title, i.category, i.priority, i.status,
+        i.ward, i.location_text, i.upvotes_count, i.due_date, i.created_at,
+        d.name AS department_name, d.color AS department_color
+      FROM issues i
+      JOIN departments d ON d.id = i.department_id
+      ORDER BY i.created_at DESC
+      LIMIT 6
+    `)
+    .all();
+
+  // Upcoming meetings & civic events
+  const upcomingMeetings = uid
+    ? db
+        .prepare(`
+          SELECT c.*, u.name AS organizer_name
+          FROM calendar_events c
+          LEFT JOIN users u ON u.id = c.user_id
+          WHERE c.event_date >= date('now') AND (c.is_public = 1 OR c.user_id = ?)
+          ORDER BY c.event_date ASC, c.start_time ASC
+          LIMIT 6
+        `)
+        .all(uid)
+    : db
+        .prepare(`
+          SELECT c.*, u.name AS organizer_name
+          FROM calendar_events c
+          LEFT JOIN users u ON u.id = c.user_id
+          WHERE c.event_date >= date('now') AND c.is_public = 1
+          ORDER BY c.event_date ASC, c.start_time ASC
+          LIMIT 6
+        `)
+        .all();
+
+  const meetingsCount = Number(
+    (uid
+      ? db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE event_date >= date('now') AND (is_public = 1 OR user_id = ?)").get(uid)
+      : db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE event_date >= date('now') AND is_public = 1").get()
+    ).c
+  );
+
+  // Tasks: user's own pending + completed tasks when signed in, else aggregate civic counts
+  let pendingTasks = [];
+  let completedTasks = [];
+  let taskStats = { pending: 0, in_progress: 0, completed: 0, total: 0, isPersonal: false };
+
+  if (uid) {
+    const allUserTasks = db
+      .prepare(`
+        SELECT t.*, i.id AS issue_id
+        FROM tasks t
+        LEFT JOIN issues i ON i.ticket_no = t.related_ticket_no
+        WHERE t.user_id = ?
+        ORDER BY
+          CASE t.status WHEN 'in_progress' THEN 1 WHEN 'pending' THEN 2 ELSE 3 END ASC,
+          CASE WHEN t.due_date IS NULL OR t.due_date = '' THEN 1 ELSE 0 END ASC,
+          t.due_date ASC,
+          t.id DESC
+      `)
+      .all(uid);
+
+    pendingTasks = allUserTasks.filter((t) => t.status !== 'completed').slice(0, 6);
+    completedTasks = allUserTasks.filter((t) => t.status === 'completed').slice(0, 6);
+    taskStats = {
+      pending: allUserTasks.filter((t) => t.status === 'pending').length,
+      in_progress: allUserTasks.filter((t) => t.status === 'in_progress').length,
+      completed: allUserTasks.filter((t) => t.status === 'completed').length,
+      total: allUserTasks.length,
+      isPersonal: true,
+    };
+  } else {
+    const agg = db
+      .prepare(`
+        SELECT
+          COUNT(*) AS total,
+          SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+          SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) AS in_progress,
+          SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed
+        FROM tasks
+      `)
+      .get();
+    taskStats = {
+      pending: Number(agg.pending || 0),
+      in_progress: Number(agg.in_progress || 0),
+      completed: Number(agg.completed || 0),
+      total: Number(agg.total || 0),
+      isPersonal: false,
+    };
+  }
+
+  // Documents count
+  const documentsCount = Number(
+    (uid
+      ? db.prepare('SELECT COUNT(*) AS c FROM documents WHERE is_public = 1 OR user_id = ?').get(uid)
+      : db.prepare('SELECT COUNT(*) AS c FROM documents WHERE is_public = 1').get()
+    ).c
+  );
+
+  // Recent database activity stream
+  const recentActivity = db
+    .prepare(`
+      SELECT
+        a.id, a.issue_id, a.action, a.old_value, a.new_value, a.created_at,
+        u.name AS actor_name, u.avatar_color AS actor_color,
+        i.ticket_no, i.title AS issue_title
+      FROM issue_activity a
+      JOIN users u ON u.id = a.actor_id
+      JOIN issues i ON i.id = a.issue_id
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT 7
+    `)
+    .all();
+
+  const commentsCount = Number(
+    db.prepare(`SELECT COUNT(*) AS c FROM issue_comments ${isStaff ? '' : 'WHERE is_internal = 0'}`).get().c
+  );
+
+  const noticesCount = Number(db.prepare('SELECT COUNT(*) AS c FROM announcements').get().c);
+
+  res.json({
+    authenticated: Boolean(uid),
+    syncedAt: new Date().toISOString(),
+    dbEngine: 'SQLite (node:sqlite)',
+    activitySummary: {
+      totalServices: Number(issueStats.total || 0),
+      activeServices: Number(issueStats.active || 0),
+      openServices: Number(issueStats.open_count || 0),
+      inProgressServices: Number(issueStats.in_progress_count || 0),
+      resolvedServices: Number(issueStats.resolved || 0),
+      criticalActive: Number(issueStats.critical_active || 0),
+      overdueCount: Number(issueStats.overdue_count || 0),
+      avgRating: Number(issueStats.avg_rating || 0),
+      slaComplianceRate,
+      upcomingMeetingsCount: meetingsCount,
+      documentsCount,
+      commentsCount,
+      noticesCount,
+      tasks: taskStats,
+    },
+    servicesSummary,
+    recentServices,
+    upcomingMeetings,
+    pendingTasks,
+    completedTasks,
+    recentActivity,
+  });
+});
+
 export default router;

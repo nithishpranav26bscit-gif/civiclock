@@ -147,4 +147,5 @@ export const api = {
   deleteDocument: (id) => request(`/documents/${id}`, { method: 'DELETE' }),
 
   profileSummary: () => request('/profile/summary'),
+  dashboard: () => request('/dashboard'),
 };

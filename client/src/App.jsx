@@ -92,6 +92,8 @@ export default function App() {
   const [issues, setIssues] = useState([]);
   const [issuesLoading, setIssuesLoading] = useState(true);
   const [analytics, setAnalytics] = useState(null);
+  const [dashboard, setDashboard] = useState(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
   const [announcements, setAnnouncements] = useState([]);
   const [staffUsers, setStaffUsers] = useState([]);
 
@@ -172,12 +174,20 @@ export default function App() {
   }, []);
 
   const loadCoreData = useCallback(async () => {
+    setDashboardLoading(true);
     try {
-      const [aData, annData] = await Promise.all([api.analytics(), api.listAnnouncements()]);
+      const [aData, annData, dData] = await Promise.all([
+        api.analytics(),
+        api.listAnnouncements(),
+        api.dashboard(),
+      ]);
       setAnalytics(aData);
       setAnnouncements(annData.announcements || []);
+      setDashboard(dData);
     } catch {
       // ignore transient errors
+    } finally {
+      setDashboardLoading(false);
     }
   }, []);
 
@@ -195,8 +205,11 @@ export default function App() {
 
   useEffect(() => {
     loadMeta();
+  }, [loadMeta]);
+
+  useEffect(() => {
     loadCoreData();
-  }, [loadMeta, loadCoreData]);
+  }, [loadCoreData, user]);
 
   useEffect(() => {
     const timer = setTimeout(loadIssues, 120);
@@ -254,6 +267,26 @@ export default function App() {
   const handleFilterByCategory = (categoryKey) => {
     setFilters((prev) => ({ ...prev, category: categoryKey, status: 'all' }));
     navigate('issues');
+  };
+
+  const handleFilterByDepartment = (departmentId) => {
+    setFilters((prev) => ({ ...prev, department_id: departmentId, status: 'all' }));
+    navigate('issues');
+  };
+
+  const handleToggleDashboardTask = async (task) => {
+    if (!user) {
+      goToLogin('overview', 'Sign in to update your tasks.');
+      return;
+    }
+    const nextStatus = task.status === 'completed' ? 'pending' : 'completed';
+    try {
+      await api.updateTask(task.id, { status: nextStatus });
+      await loadCoreData();
+      addToast(nextStatus === 'completed' ? 'Task marked completed.' : 'Task reopened.', 'success');
+    } catch (err) {
+      addToast(err.message || 'Could not update task.', 'error');
+    }
   };
 
   const handleAuthSuccess = () => {
@@ -550,14 +583,17 @@ export default function App() {
         <main className="page-content">
           {view === 'overview' && (
             <OverviewView
+              dashboard={dashboard}
+              dashboardLoading={dashboardLoading}
               analytics={analytics}
-              issues={issues}
               announcements={announcements}
-              meta={meta}
+              onRefreshDashboard={handleRefreshAll}
+              onToggleTask={handleToggleDashboardTask}
               onOpenReport={handleOpenReport}
               onNavigate={navigate}
               onSelectIssue={setSelectedIssueId}
-              onFilterByCategory={handleFilterByCategory}
+              onGoLogin={() => goToLogin('overview', 'Sign in to manage your tasks and private civic records.')}
+              onFilterByDepartment={handleFilterByDepartment}
             />
           )}
 
