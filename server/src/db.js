@@ -1,0 +1,148 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const defaultDbPath = path.resolve(__dirname, '../data/civicdesk.db');
+export const DB_PATH = process.env.DB_PATH ? path.resolve(process.env.DB_PATH) : defaultDbPath;
+
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+
+export const db = new DatabaseSync(DB_PATH);
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+`);
+
+export function initSchema() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS departments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      code TEXT NOT NULL UNIQUE,
+      color TEXT NOT NULL DEFAULT '#1D4ED8',
+      head_name TEXT NOT NULL DEFAULT '',
+      sla_hours INTEGER NOT NULL DEFAULT 72,
+      description TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'citizen' CHECK (role IN ('citizen', 'staff', 'admin')),
+      department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      neighborhood TEXT NOT NULL DEFAULT '',
+      avatar_color TEXT NOT NULL DEFAULT '#0F4C81',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS issues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ticket_no TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      category TEXT NOT NULL,
+      department_id INTEGER NOT NULL REFERENCES departments(id),
+      priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'critical')),
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'triaged', 'in_progress', 'resolved', 'closed')),
+      reporter_id INTEGER NOT NULL REFERENCES users(id),
+      assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      location_text TEXT NOT NULL,
+      ward TEXT NOT NULL,
+      map_x REAL NOT NULL DEFAULT 50,
+      map_y REAL NOT NULL DEFAULT 50,
+      photo_url TEXT,
+      upvotes_count INTEGER NOT NULL DEFAULT 0,
+      due_date TEXT,
+      resolved_at TEXT,
+      satisfaction_rating INTEGER CHECK (satisfaction_rating IS NULL OR (satisfaction_rating >= 1 AND satisfaction_rating <= 5)),
+      satisfaction_feedback TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS issue_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      body TEXT NOT NULL,
+      is_internal INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS issue_activity (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+      actor_id INTEGER NOT NULL REFERENCES users(id),
+      action TEXT NOT NULL,
+      old_value TEXT,
+      new_value TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS issue_upvotes (
+      issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (issue_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS announcements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'update' CHECK (type IN ('advisory', 'maintenance', 'emergency', 'update')),
+      ward TEXT NOT NULL DEFAULT 'All Wards',
+      author_id INTEGER NOT NULL REFERENCES users(id),
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      issue_id INTEGER REFERENCES issues(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_issues_status ON issues(status);
+    CREATE INDEX IF NOT EXISTS idx_issues_department ON issues(department_id);
+    CREATE INDEX IF NOT EXISTS idx_issues_ward ON issues(ward);
+    CREATE INDEX IF NOT EXISTS idx_issues_created ON issues(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_comments_issue ON issue_comments(issue_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_issue ON issue_activity(issue_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);
+  `);
+}
+
+export function generateTicketNo() {
+  const year = new Date().getFullYear();
+  const seqRow = db
+    .prepare("SELECT seq FROM sqlite_sequence WHERE name = 'issues'")
+    .get();
+  const maxRow = db
+    .prepare('SELECT MAX(id) AS maxId FROM issues')
+    .get();
+  const base = Math.max(Number(seqRow?.seq || 0), Number(maxRow?.maxId || 0));
+  return `CD-${year}-${base + 1001}`;
+}
+
+export function runInTransaction(fn) {
+  db.exec('BEGIN');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
