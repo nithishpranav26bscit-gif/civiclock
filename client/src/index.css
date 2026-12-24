@@ -1586,6 +1586,176 @@ a {
   transition: width 0.3s ease;
 }
 
+/* Calendar View */
+.calendar-layout {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cal-weekdays {
+  margin-bottom: 6px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 6px 2px;
+}
+
+.cal-cell {
+  min-height: 86px;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  transition: border-color 0.14s, background 0.14s;
+  overflow: hidden;
+}
+
+.cal-cell.empty {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+.cal-cell:hover:not(.empty) {
+  border-color: var(--accent-border);
+  background: var(--surface-hover);
+}
+
+.cal-cell.today {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.cal-cell.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.cal-day-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.cal-cell.today .cal-day-num {
+  background: var(--accent);
+  color: #FFFFFF;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+
+.cal-dots {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cal-pill {
+  width: 100%;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.event-card:hover {
+  box-shadow: var(--shadow-xs);
+}
+
+/* Tasks View */
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.task-row:hover {
+  border-color: var(--accent-border);
+  background: var(--surface-hover);
+}
+
+.task-row.done {
+  background: var(--surface-muted);
+}
+
+.task-check-btn {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.task-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* Documents Vault */
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.doc-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+}
+
+.doc-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-sm);
+}
+
 /* Mobile Bottom Nav */
 .mobile-bottom-nav {
   display: none;
@@ -1708,12 +1878,14 @@ a {
 /* Responsive */
 @media (max-width: 1180px) {
   .services-grid,
-  .kpi-grid {
+  .kpi-grid,
+  .docs-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .overview-grid,
   .map-layout,
-  .charts-grid-2 {
+  .charts-grid-2,
+  .calendar-layout {
     grid-template-columns: 1fr;
   }
 }
@@ -1808,10 +1980,28 @@ a {
 
 @media (max-width: 520px) {
   .services-grid,
-  .kpi-grid {
+  .kpi-grid,
+  .docs-grid {
     grid-template-columns: 1fr;
   }
   .gov-banner-right {
     display: none;
+  }
+  .cal-cell {
+    min-height: 58px;
+    padding: 4px;
+  }
+  .cal-pill {
+    font-size: 0;
+    height: 6px;
+    padding: 0;
+    border-radius: 999px;
+  }
+  .task-row {
+    flex-direction: column;
+  }
+  .mobile-bottom-btn {
+    font-size: 9.5px;
+    padding: 5px 2px;
   }
 }

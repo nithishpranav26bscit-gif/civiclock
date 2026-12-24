@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Landmark,
   LayoutDashboard,
-  FileText,
+  Briefcase,
+  Calendar,
+  CheckSquare,
+  FolderOpen,
+  User,
   Map,
   BarChart3,
   Megaphone,
@@ -30,6 +34,10 @@ import MapView from './views/MapView.jsx';
 import AnalyticsView from './views/AnalyticsView.jsx';
 import UpdatesView from './views/UpdatesView.jsx';
 import AdminView from './views/AdminView.jsx';
+import CalendarView from './views/CalendarView.jsx';
+import TasksView from './views/TasksView.jsx';
+import DocumentsView from './views/DocumentsView.jsx';
+import ProfileView from './views/ProfileView.jsx';
 import { timeAgo } from './utils/format.js';
 
 export default function App() {
@@ -181,9 +189,18 @@ export default function App() {
 
   const activeCount = analytics?.summary?.active ?? 0;
 
-  const navItems = [
-    { key: 'overview', label: 'Home Dashboard', icon: LayoutDashboard },
-    { key: 'issues', label: 'Service Requests', icon: FileText, badge: activeCount > 0 ? activeCount : null },
+  // Primary 6 connected navigation items (Sidebar + Bottom Nav)
+  const primaryNavItems = [
+    { key: 'overview', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard },
+    { key: 'issues', label: 'Services', shortLabel: 'Services', icon: Briefcase, badge: activeCount > 0 ? activeCount : null },
+    { key: 'calendar', label: 'Calendar', shortLabel: 'Calendar', icon: Calendar },
+    { key: 'tasks', label: 'My Tasks', shortLabel: 'Tasks', icon: CheckSquare },
+    { key: 'documents', label: 'Documents', shortLabel: 'Docs', icon: FolderOpen },
+    { key: 'profile', label: 'Profile', shortLabel: 'Profile', icon: User },
+  ];
+
+  // Secondary civic portal tools (Sidebar)
+  const civicTools = [
     { key: 'map', label: 'City Ward Map', icon: Map },
     { key: 'analytics', label: 'Analytics & SLA', icon: BarChart3 },
     { key: 'updates', label: 'Public Notices', icon: Megaphone, badge: announcements.length > 0 ? announcements.length : null },
@@ -206,8 +223,26 @@ export default function App() {
         </div>
 
         <nav className="sidebar-nav">
-          <div className="nav-section-label">Navigation</div>
-          {navItems.map((item) => {
+          <div className="nav-section-label">Main Menu</div>
+          {primaryNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                className={`nav-item ${view === item.key ? 'active' : ''}`}
+                onClick={() => handleNavigate(item.key)}
+              >
+                <Icon size={18} />
+                <span>{item.label}</span>
+                {item.badge !== null && item.badge !== undefined && (
+                  <span className="nav-badge">{item.badge}</span>
+                )}
+              </button>
+            );
+          })}
+
+          <div className="nav-section-label">Civic Tools</div>
+          {civicTools.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -425,6 +460,45 @@ export default function App() {
             />
           )}
 
+          {view === 'calendar' && (
+            <CalendarView
+              meta={meta}
+              onSelectIssue={setSelectedIssueId}
+              onRequireAuth={() => setAuthOpen(true)}
+              onToast={addToast}
+            />
+          )}
+
+          {view === 'tasks' && (
+            <TasksView
+              onSelectIssue={setSelectedIssueId}
+              onRequireAuth={() => setAuthOpen(true)}
+              onToast={addToast}
+            />
+          )}
+
+          {view === 'documents' && (
+            <DocumentsView
+              onRequireAuth={() => setAuthOpen(true)}
+              onToast={addToast}
+            />
+          )}
+
+          {view === 'profile' && (
+            <ProfileView
+              meta={meta}
+              theme={theme}
+              onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+              onNavigate={handleNavigate}
+              onOpenMyTickets={() => {
+                setFilters((prev) => ({ ...prev, scope: 'mine', status: 'all' }));
+                handleNavigate('issues');
+              }}
+              onRequireAuth={() => setAuthOpen(true)}
+              onToast={addToast}
+            />
+          )}
+
           {view === 'admin' && isAdmin && (
             <AdminView onRefreshMeta={loadMeta} onToast={addToast} />
           )}
@@ -436,19 +510,18 @@ export default function App() {
         </footer>
       </div>
 
-      {/* Responsive Mobile Bottom Navigation */}
-      <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
-        {navItems.slice(0, 5).map((item) => {
+      {/* Responsive Mobile Bottom Navigation (All 6 Primary Pages) */}
+      <nav className="mobile-bottom-nav" aria-label="Bottom navigation">
+        {primaryNavItems.map((item) => {
           const Icon = item.icon;
-          const shortLabel = item.key === 'overview' ? 'Home' : item.key === 'issues' ? 'Tickets' : item.key === 'map' ? 'Map' : item.key === 'analytics' ? 'Stats' : 'Notices';
           return (
             <button
               key={item.key}
               className={`mobile-bottom-btn ${view === item.key ? 'active' : ''}`}
               onClick={() => handleNavigate(item.key)}
             >
-              <Icon size={18} />
-              <span>{shortLabel}</span>
+              <Icon size={17} />
+              <span>{item.shortLabel}</span>
             </button>
           );
         })}

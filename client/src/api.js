@@ -114,4 +114,26 @@ export const api = {
   markAllNotificationsRead: () => request('/notifications/read-all', { method: 'PATCH' }),
   markNotificationRead: (id) => request(`/notifications/${id}/read`, { method: 'PATCH' }),
   analytics: () => request('/analytics'),
+
+  // Calendar, Tasks, Documents & Profile Summary
+  getCalendar: () => request('/calendar'),
+  createCalendarEvent: (payload) => request('/calendar', { method: 'POST', body: payload }),
+  deleteCalendarEvent: (id) => request(`/calendar/${id}`, { method: 'DELETE' }),
+
+  listTasks: (status = 'all') => request(`/tasks${status && status !== 'all' ? `?status=${status}` : ''}`),
+  createTask: (payload) => request('/tasks', { method: 'POST', body: payload }),
+  updateTask: (id, payload) => request(`/tasks/${id}`, { method: 'PATCH', body: payload }),
+  deleteTask: (id) => request(`/tasks/${id}`, { method: 'DELETE' }),
+
+  listDocuments: (params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v && v !== 'all') qs.set(k, String(v));
+    });
+    return request(`/documents${qs.toString() ? `?${qs}` : ''}`);
+  },
+  createDocument: (payload) => request('/documents', { method: 'POST', body: payload }),
+  deleteDocument: (id) => request(`/documents/${id}`, { method: 'DELETE' }),
+
+  profileSummary: () => request('/profile/summary'),
 };

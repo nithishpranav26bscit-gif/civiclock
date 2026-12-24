@@ -72,9 +72,9 @@ export default function IssuesView({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Service Request Desk</h1>
+          <h1 className="page-title">Services &amp; Issue Requests</h1>
           <p className="page-subtitle">
-            Browse, filter, upvote, and track all municipal issue tickets across city departments.
+            Request municipal services, filter active tickets, upvote issues, and track department progress.
           </p>
         </div>
         <div className="page-actions">

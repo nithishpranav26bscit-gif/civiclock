@@ -120,6 +120,54 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_comments_issue ON issue_comments(issue_id);
     CREATE INDEX IF NOT EXISTS idx_activity_issue ON issue_activity(issue_id);
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);
+
+    CREATE TABLE IF NOT EXISTS calendar_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      event_type TEXT NOT NULL DEFAULT 'meeting' CHECK (event_type IN ('meeting', 'deadline', 'maintenance', 'hearing', 'inspection')),
+      event_date TEXT NOT NULL,
+      start_time TEXT NOT NULL DEFAULT '09:00',
+      end_time TEXT NOT NULL DEFAULT '10:00',
+      location TEXT NOT NULL DEFAULT '',
+      ward TEXT NOT NULL DEFAULT 'All Wards',
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      is_public INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'General',
+      priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'critical')),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')),
+      due_date TEXT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      related_ticket_no TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS documents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      doc_type TEXT NOT NULL DEFAULT 'form' CHECK (doc_type IN ('permit', 'form', 'certificate', 'report', 'policy', 'receipt')),
+      description TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL,
+      file_url TEXT,
+      file_size INTEGER NOT NULL DEFAULT 0,
+      mime_type TEXT NOT NULL DEFAULT 'application/pdf',
+      status TEXT NOT NULL DEFAULT 'verified' CHECK (status IN ('verified', 'pending', 'archived')),
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      is_public INTEGER NOT NULL DEFAULT 1,
+      uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_calendar_date ON calendar_events(event_date);
+    CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(doc_type);
   `);
 }
 

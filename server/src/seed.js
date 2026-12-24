@@ -14,17 +14,92 @@ function addHours(isoStr, hours) {
   return d.toISOString().replace('T', ' ').slice(0, 19);
 }
 
+function dateDaysFromNow(days) {
+  const d = new Date(Date.now() + days * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+
+export function seedWorkspaceIfEmpty() {
+  initSchema();
+
+  const maya = db.prepare("SELECT id FROM users WHERE email = 'citizen@civicdesk.gov'").get();
+  const marcus = db.prepare("SELECT id FROM users WHERE email = 'officer@civicdesk.gov'").get();
+  const admin = db.prepare("SELECT id FROM users WHERE email = 'admin@civicdesk.gov'").get();
+  if (!maya || !marcus || !admin) return false;
+
+  let seededAny = false;
+
+  const calCount = Number(db.prepare('SELECT COUNT(*) AS c FROM calendar_events').get().c);
+  if (calCount === 0) {
+    seededAny = true;
+    const insertEv = db.prepare(`
+      INSERT INTO calendar_events (title, description, event_type, event_date, start_time, end_time, location, ward, user_id, is_public)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insertEv.run('City Council Public Hearing', 'Open floor discussion on FY2027 neighborhood road resurfacing and pedestrian safety budgets.', 'hearing', dateDaysFromNow(2), '18:00', '20:00', 'City Hall Council Chambers', 'Ward 2 - Civic Core', admin.id, 1);
+    insertEv.run('Water Main Pressure Testing', 'Scheduled hydrant flushing in Northgate and Civic Core. Brief water discoloration possible.', 'maintenance', dateDaysFromNow(1), '08:00', '14:00', 'Northgate Utility Sector', 'Ward 1 - Northgate', admin.id, 1);
+    insertEv.run('Oakridge Ave Asphalt Inspection', 'Engineering crew on-site to inspect pothole cluster sub-base before final repaving.', 'inspection', dateDaysFromNow(0), '10:30', '12:00', '412 Oakridge Ave', 'Ward 2 - Civic Core', marcus.id, 1);
+    insertEv.run('Bulky Waste Drop-Off Weekend', 'Free drop-off for mattresses, scrap metal, e-waste, and brush with proof of residency.', 'meeting', dateDaysFromNow(4), '08:00', '16:00', 'Midtown Transfer Yard', 'Ward 5 - Midtown', admin.id, 1);
+    insertEv.run('LED Streetlight Upgrade Briefing', 'Project update and resident Q&A covering Phase 2 dark-sky fixtures.', 'meeting', dateDaysFromNow(6), '17:30', '18:45', 'Eastbrook Community Center', 'Ward 3 - Eastbrook', admin.id, 1);
+    insertEv.run('Small Business Permit Renewal Deadline', 'Final submission deadline for annual sidewalk cafe and signage occupancy permits.', 'deadline', dateDaysFromNow(9), '17:00', '17:00', 'Online Portal / CivicDesk', 'All Wards', admin.id, 1);
+    insertEv.run('Riverside Trail Safety Walk', 'Joint walkthrough with Parks & Forestry to inspect lighting and bike lane sightlines.', 'inspection', dateDaysFromNow(11), '09:00', '11:00', 'Riverfront Trail Marker 3', 'Ward 4 - Riverside', marcus.id, 1);
+    insertEv.run('Follow up on Oakridge pothole ticket', 'Check if cold-patch crew completed lane restoration.', 'deadline', dateDaysFromNow(3), '14:00', '14:30', 'Personal Reminder', 'Ward 2 - Civic Core', maya.id, 0);
+  }
+
+  const taskCount = Number(db.prepare('SELECT COUNT(*) AS c FROM tasks').get().c);
+  if (taskCount === 0) {
+    seededAny = true;
+    const insertTask = db.prepare(`
+      INSERT INTO tasks (title, notes, category, priority, status, due_date, user_id, related_ticket_no)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    // Citizen demo tasks
+    insertTask.run('Upload updated photo of Oakridge pothole', 'Take a clear daytime shot after rain to help the paving crew assess depth.', 'Roads', 'high', 'pending', dateDaysFromNow(1), maya.id, 'CD-2026-1001');
+    insertTask.run('Review Water Main Testing notice', 'Run cold tap for 3 minutes after Thursday hydrant flushing concludes.', 'Utilities', 'medium', 'pending', dateDaysFromNow(2), maya.id, null);
+    insertTask.run('Submit neighborhood feedback on crosswalks', 'Prepare comments for next week’s City Council public hearing.', 'Civic', 'medium', 'in_progress', dateDaysFromNow(4), maya.id, null);
+    insertTask.run('Rate completed sidewalk slab repair', 'Confirm ADA ramp leveling in front of Senior Community Center.', 'Follow-up', 'low', 'completed', dateDaysFromNow(-1), maya.id, 'CD-2026-1011');
+    // Officer demo tasks
+    insertTask.run('Dispatch signal technician to Harbor Blvd', 'Confirm cabinet fuse seal replacement with Patrol Unit 3.', 'Traffic', 'critical', 'in_progress', dateDaysFromNow(0), marcus.id, 'CD-2026-1002');
+    insertTask.run('Inspect Grant St manhole depression', 'Assess road closure cones and schedule sub-base repair crew.', 'Roads', 'critical', 'pending', dateDaysFromNow(1), marcus.id, 'CD-2026-1016');
+    insertTask.run('Sign off Civic Plaza sidewalk repair report', 'Attach before/after inspection photos to department archive.', 'Compliance', 'medium', 'completed', dateDaysFromNow(-2), marcus.id, 'CD-2026-1011');
+    // Admin demo tasks
+    insertTask.run('Approve FY2027 Roads SLA revision', 'Verify 72h target remains achievable for winter freeze periods.', 'Policy', 'high', 'in_progress', dateDaysFromNow(3), admin.id, null);
+    insertTask.run('Review monthly department SLA scorecard', 'Export CSV and share highlights before Council meeting.', 'Reporting', 'medium', 'pending', dateDaysFromNow(5), admin.id, null);
+  }
+
+  const docCount = Number(db.prepare('SELECT COUNT(*) AS c FROM documents').get().c);
+  if (docCount === 0) {
+    seededAny = true;
+    const insertDoc = db.prepare(`
+      INSERT INTO documents (title, doc_type, description, file_name, file_url, file_size, mime_type, status, user_id, is_public)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insertDoc.run('Citizen Service Charter 2026', 'policy', 'Official municipal service standards, department response SLAs, and citizen rights.', 'Citizen_Service_Charter_2026.pdf', null, 482300, 'application/pdf', 'verified', admin.id, 1);
+    insertDoc.run('Road Occupancy & Excavation Permit', 'permit', 'Standard application for temporary lane closures, utility work, or construction staging.', 'Road_Occupancy_Permit_Form.pdf', null, 315900, 'application/pdf', 'verified', admin.id, 1);
+    insertDoc.run('Annual Water Quality Report 2026', 'report', 'Verified laboratory results covering drinking water safety and hydrant testing across all wards.', 'Water_Quality_Report_2026.pdf', null, 1245000, 'application/pdf', 'verified', admin.id, 1);
+    insertDoc.run('Community Park Event Permit Form', 'form', 'Required form for reserving amphitheaters, fields, or picnic shelters for 25+ attendees.', 'Park_Event_Application.pdf', null, 224800, 'application/pdf', 'verified', admin.id, 1);
+    insertDoc.run('LED Streetlight Upgrade Blueprint', 'report', 'Phase 2 fixture locations, warm-white lumen specifications, and Eastbrook roll-out timeline.', 'LED_Phase2_Blueprint.pdf', null, 892400, 'application/pdf', 'verified', marcus.id, 1);
+    insertDoc.run('Service Request Filing Receipt — CD-2026-1001', 'receipt', 'Official submission confirmation receipt for Oakridge Ave pothole report.', 'Receipt_CD-2026-1001.pdf', null, 98400, 'application/pdf', 'verified', maya.id, 0);
+    insertDoc.run('Home Sidewalk ADA Compliance Certificate', 'certificate', 'Verification notice for completed ramp leveling at 15 Civic Plaza Walk.', 'ADA_Compliance_Cert_1011.pdf', null, 276100, 'application/pdf', 'verified', maya.id, 0);
+  }
+
+  return seededAny;
+}
+
 export function seedIfEmpty({ force = false } = {}) {
   initSchema();
 
   const existingCount = Number(db.prepare('SELECT COUNT(*) AS count FROM departments').get().count);
   if (existingCount > 0 && !force) {
-    return false;
+    return seedWorkspaceIfEmpty();
   }
 
   runInTransaction(() => {
     if (force) {
       db.exec(`
+        DELETE FROM documents;
+        DELETE FROM tasks;
+        DELETE FROM calendar_events;
         DELETE FROM notifications;
         DELETE FROM issue_upvotes;
         DELETE FROM issue_activity;
@@ -343,6 +418,7 @@ export function seedIfEmpty({ force = false } = {}) {
     insertNotif.run(adminId, issueIds[15], 'New critical road hazard', 'Sinkhole depression forming around manhole on Grant St is awaiting triage.', 0, isoDaysAgo(0, 12));
   });
 
+  seedWorkspaceIfEmpty();
   return true;
 }
 

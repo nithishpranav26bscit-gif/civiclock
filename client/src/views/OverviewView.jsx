@@ -11,6 +11,10 @@ import {
   ShieldCheck,
   ThumbsUp,
   MapPin,
+  Calendar,
+  CheckSquare,
+  FolderOpen,
+  User,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -140,6 +144,44 @@ export default function OverviewView({
             <span>Avg resolution: {s.avg_resolution_hours ? `${s.avg_resolution_hours}h` : '—'}</span>
           </div>
         </div>
+      </section>
+
+      {/* Connected Workspace Portal Shortcuts */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 700 }}>My Civic Workspace</h2>
+        <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('issues')}>
+          All Services <ArrowRight size={14} />
+        </button>
+      </div>
+      <section className="services-grid">
+        <button className="service-card" onClick={() => onNavigate('calendar')}>
+          <div className="service-icon-box"><Calendar size={20} /></div>
+          <div>
+            <div className="service-card-title">Civic Calendar</div>
+            <div className="service-card-sub">Hearings, maintenance & SLAs</div>
+          </div>
+        </button>
+        <button className="service-card" onClick={() => onNavigate('tasks')}>
+          <div className="service-icon-box"><CheckSquare size={20} /></div>
+          <div>
+            <div className="service-card-title">My Tasks</div>
+            <div className="service-card-sub">Checklists & follow-ups</div>
+          </div>
+        </button>
+        <button className="service-card" onClick={() => onNavigate('documents')}>
+          <div className="service-icon-box"><FolderOpen size={20} /></div>
+          <div>
+            <div className="service-card-title">Documents Vault</div>
+            <div className="service-card-sub">Permits, forms & receipts</div>
+          </div>
+        </button>
+        <button className="service-card" onClick={() => onNavigate('profile')}>
+          <div className="service-icon-box"><User size={20} /></div>
+          <div>
+            <div className="service-card-title">My Profile</div>
+            <div className="service-card-sub">Account & ward settings</div>
+          </div>
+        </button>
       </section>
 
       {/* Quick Civic Services Cards */}

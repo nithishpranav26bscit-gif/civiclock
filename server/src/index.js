@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import metaRoutes from './routes/meta.js';
 import issueRoutes from './routes/issues.js';
 import communityRoutes from './routes/community.js';
+import workspaceRoutes from './routes/workspace.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 5000;
@@ -35,6 +36,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api', metaRoutes);
 app.use('/api/issues', issueRoutes);
 app.use('/api', communityRoutes);
+app.use('/api', workspaceRoutes);
 
 // 404 for unknown API paths
 app.use('/api/*', (_req, res) => {
